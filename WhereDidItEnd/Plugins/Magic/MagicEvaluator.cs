@@ -165,6 +165,17 @@ public sealed class MagicEvaluator
             else
             switch(entry.Type.Kind)
             {
+                case MagicTypeKind.Name:
+                    // Name entries always match and print their message
+                    state.Description = FormatMessage(entry.MessageTemplate, null);
+                    if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+                    if(entry.Extensions != null) state.Extensions = entry.Extensions;
+                    state.MatchOffset = actualOffset;
+                    state.MatchLength = 0;
+                    matched           = true;
+
+                    break;
+
                 case MagicTypeKind.Use:
                     if(entry.ResolvedUse != null)
                     {
@@ -175,6 +186,22 @@ public sealed class MagicEvaluator
                         // named subroutine (and anything it in turn uses/indirects into).
                         bool useFlipEndian = flipEndian ^ entry.UseFlipEndian;
 
+                        // First, evaluate the named rule entry itself to get its message
+                        // (e.g., "DOS executable (" from msdos-driver)
+                        MatchState? namedRuleMessage = null;
+                        if(entry.ResolvedUse.Type.Kind == MagicTypeKind.Name &&
+                           !string.IsNullOrEmpty(entry.ResolvedUse.MessageTemplate))
+                        {
+                            namedRuleMessage = new MatchState
+                            {
+                                Description = FormatMessage(entry.ResolvedUse.MessageTemplate, null),
+                                Strength    = MagicStrength.BaseStrength(entry.ResolvedUse)
+                            };
+                            if(entry.ResolvedUse.MimeType   != null) namedRuleMessage.MimeType   = entry.ResolvedUse.MimeType;
+                            if(entry.ResolvedUse.Extensions != null) namedRuleMessage.Extensions = entry.ResolvedUse.Extensions;
+                        }
+
+                        // Then evaluate the children of the named rule
                         MatchState? useResult = EvaluateChain(entry.ResolvedUse.Children.ToArray(),
                                                               buffer,
                                                               fileLength,
@@ -186,13 +213,28 @@ public sealed class MagicEvaluator
 
                         recursionDepth--;
 
-                        if(useResult != null)
+                        // Combine the named rule's message with children's messages
+                        if(namedRuleMessage != null || useResult != null)
                         {
-                            state.Description =   useResult.Description;
-                            state.MimeType    ??= useResult.MimeType;
-                            state.Extensions  ??= useResult.Extensions;
-                            state.Strength    +=  useResult.Strength;
-                            matched           =   true;
+                            if(namedRuleMessage != null && useResult != null)
+                            {
+                                state.Description = JoinMessages(namedRuleMessage.Description, useResult.Description);
+                                state.Strength = namedRuleMessage.Strength + useResult.Strength;
+                            }
+                            else if(namedRuleMessage != null)
+                            {
+                                state.Description = namedRuleMessage.Description;
+                                state.Strength = namedRuleMessage.Strength;
+                            }
+                            else
+                            {
+                                state.Description = useResult.Description;
+                                state.Strength = useResult.Strength;
+                            }
+
+                            state.MimeType    = namedRuleMessage?.MimeType ?? useResult?.MimeType;
+                            state.Extensions  = namedRuleMessage?.Extensions ?? useResult?.Extensions;
+                            matched           = true;
                         }
                     }
 

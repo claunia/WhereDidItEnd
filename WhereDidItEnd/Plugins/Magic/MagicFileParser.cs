@@ -114,8 +114,14 @@ internal static class MagicFileParser
         // Special handling for 'name' and 'use' keywords
         if(entry.Type.Kind == MagicTypeKind.Name)
         {
-            // For name definitions: 0 name identifier
+            // For name definitions: 0 name identifier message...
             if(tokens.Count > 2) entry.NameDefinition = tokens[2];
+
+            // Name entries always match (implicit 'x' operator)
+            entry.Operator = MagicOperator.Always;
+
+            // Parse message (everything after identifier)
+            if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
 
             return entry;
         }
