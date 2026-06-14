@@ -61,6 +61,9 @@ namespace WhereDidItEnd.Database.Migrations
                     b.Property<byte[]>("Icon")
                         .HasColumnType("BLOB");
 
+                    b.Property<string>("Information")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("MimeType")
                         .IsRequired()
                         .HasColumnType("TEXT");

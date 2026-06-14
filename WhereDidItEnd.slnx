@@ -1,4 +1,5 @@
 <Solution Format="0.1" xmlns="http://schemas.microsoft.com/developer/msbuild/2021/solution">
   <Project Path="WhereDidItEnd.Database/WhereDidItEnd.Database.csproj" xmlns=""/>
   <Project Path="WhereDidItEnd\WhereDidItEnd.csproj" xmlns=""/>
+  <Project Path="WhereDidItEnd.PluginGenerator/WhereDidItEnd.PluginGenerator.csproj" xmlns=""/>
 </Solution>

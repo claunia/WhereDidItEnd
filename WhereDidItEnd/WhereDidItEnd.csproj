@@ -22,6 +22,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm"/>
     <PackageReference Include="MessageBox.Avalonia"/>
     <PackageReference Include="System.IO.Hashing"/>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design"/>
   </ItemGroup>
 
   <ItemGroup>

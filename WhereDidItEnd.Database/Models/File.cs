@@ -35,6 +35,10 @@ public class File
     /// </summary>
     public string   MimeType     { get; set; } = string.Empty;
     /// <summary>
+    ///     Plugin-provided information about the file
+    /// </summary>
+    public string?  Information  { get; set; }
+    /// <summary>
     ///     Have we scanned the file for malware?
     /// </summary>
     public bool     VirusScanned { get; set; }

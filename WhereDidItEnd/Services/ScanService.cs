@@ -610,6 +610,7 @@ public sealed class ScanService
 
         return new ProcessedFile
         {
+            FullPath     = entry.FullPath,
             RelativePath = entry.RelativePath,
             Filename     = Path.GetFileName(entry.FullPath),
             Hash         = hash,
@@ -626,9 +627,10 @@ public sealed class ScanService
                                                 Volume                       volume, IProgress<ScanProgress> progress,
                                                 ProgressAccumulator          acc,    CancellationToken       ct)
     {
-        var       hashCache    = new Dictionary<byte[], File>(ByteArrayEqualityComparer.Instance);
-        var       pendingCount = 0;
-        const int BatchSize    = 150;
+        var           hashCache     = new Dictionary<byte[], File>(ByteArrayEqualityComparer.Instance);
+        var           pendingCount  = 0;
+        const int     BatchSize     = 150;
+        PluginService pluginService = PluginService.Instance;
 
         await foreach(ProcessedFile pf in reader.ReadAllAsync(ct))
         {
@@ -648,11 +650,21 @@ public sealed class ScanService
                         Size         = pf.Size,
                         Type         = "",
                         MimeType     = "",
+                        Information  = null,
                         VirusScanned = false,
                         FirstSeenAt  = DateTime.UtcNow
                     };
 
                     context.Files.Add(file);
+
+                    // Analyze with plugins only for newly discovered files
+                    await pluginService.AnalyzeFileAsync(pf.FullPath,
+                                                         (pluginName, icon) => file.Icon           = icon,
+                                                         (pluginName, thumbnail) => file.Thumbnail = thumbnail,
+                                                         info => file.Information  = info,
+                                                         type => file.Type         = type,
+                                                         mimeType => file.MimeType = mimeType,
+                                                         ct);
                 }
 
                 hashCache[pf.Hash] = file;
@@ -762,6 +774,7 @@ public sealed class ScanService
 
     internal record ProcessedFile
     {
+        public required string         FullPath     { get; init; }
         public required string         RelativePath { get; init; }
         public required string         Filename     { get; init; }
         public required byte[]         Hash         { get; init; }

@@ -15,6 +15,9 @@ public partial class FileItem : ObservableObject
     private FileIconKind iconKind = FileIconKind.Generic;
 
     [ObservableProperty]
+    private string information = string.Empty;
+
+    [ObservableProperty]
     private bool isDirectory;
 
     [ObservableProperty]
