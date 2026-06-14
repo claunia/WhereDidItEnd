@@ -17,4 +17,10 @@
     <ProjectReference Include="..\WhereDidItEnd\WhereDidItEnd.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="files/**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

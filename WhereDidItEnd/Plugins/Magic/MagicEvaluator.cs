@@ -78,6 +78,12 @@ public sealed class MagicEvaluator
             long localOffset  = ResolveOffset(entry.Offset, parentEoffset);
             long actualOffset = localOffset + baseOffset;
 
+            // Skip entries with out-of-bounds offsets
+            if(actualOffset < 0 || actualOffset >= fileLength)
+            {
+                continue;
+            }
+
             // Try to match this entry
             var state = new MatchState
             {
