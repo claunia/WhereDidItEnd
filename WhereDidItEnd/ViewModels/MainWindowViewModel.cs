@@ -6,8 +6,13 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
+using WhereDidItEnd.Database;
+using WhereDidItEnd.Database.Models;
 using WhereDidItEnd.Models;
 using WhereDidItEnd.Services;
+using WhereDidItEnd.Views;
+using File = System.IO.File;
 
 namespace WhereDidItEnd.ViewModels;
 
@@ -155,6 +160,8 @@ public partial class MainWindowViewModel : ObservableObject
         WindowTitle = IsDatabaseOpen
                           ? $"WhereDidItEnd - {Path.GetFileName(DatabaseService.Instance.FilePath)}"
                           : "WhereDidItEnd";
+
+        if(IsDatabaseOpen) _ = RefreshVolumesAsync();
     }
 
     partial void OnIsDarkModeChanged(bool value)
@@ -315,5 +322,80 @@ public partial class MainWindowViewModel : ObservableObject
     public void CloseDatabase()
     {
         DatabaseService.Instance.Close();
+    }
+
+    [RelayCommand]
+    public async Task ScanFolderAsync()
+    {
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel?.StorageProvider is not {} storage) return;
+
+        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title         = "Select Folder to Scan",
+            AllowMultiple = false
+        });
+
+        IStorageFolder? folder = folders.Count > 0 ? folders[0] : null;
+
+        if(folder is null) return;
+
+        string? path = folder.TryGetLocalPath();
+
+        if(path is null) return;
+
+        var dialog = new ScanDialog
+        {
+            DataContext = new ScanDialogViewModel(path)
+        };
+
+        if(topLevel is Window owner) await dialog.ShowDialog(owner);
+
+        // Refresh volumes after dialog closes
+        if(DatabaseService.Instance.IsOpen) await RefreshVolumesAsync();
+    }
+
+    private async Task RefreshVolumesAsync()
+    {
+        WhereDidItEndContext context = DatabaseService.Instance.Context;
+
+        List<Volume> dbVolumes = await context.Volumes.Include(v => v.FileNodes).ToListAsync();
+
+        var refreshed = new ObservableCollection<MediaVolume>();
+
+        foreach(Volume v in dbVolumes)
+        {
+            var totalSize = (ulong)v.FileNodes.Sum(fn => (long)fn.Size);
+
+            refreshed.Add(new MediaVolume
+            {
+                Id   = v.Id.ToString(),
+                Name = v.Name,
+                Icon = "💾",
+                Size = FormatBytes(totalSize)
+            });
+        }
+
+        Volumes = refreshed;
+    }
+
+    private static string FormatBytes(ulong bytes)
+    {
+        string[] sizes =
+        {
+            "B", "KB", "MB", "GB", "TB"
+        };
+
+        double len   = bytes;
+        var    order = 0;
+
+        while(len >= 1024 && order < sizes.Length - 1)
+        {
+            order++;
+            len = len / 1024;
+        }
+
+        return $"{len:0.##} {sizes[order]}";
     }
 }

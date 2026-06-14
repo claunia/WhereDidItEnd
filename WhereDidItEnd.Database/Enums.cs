@@ -10,7 +10,8 @@ public enum VolumeType
     SSD        = 3,
     Network    = 4,
     FlashDrive = 5,
-    Tape       = 6
+    Tape       = 6,
+    Optical    = 7
 }
 
 public enum ColorSpace : ushort

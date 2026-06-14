@@ -58,6 +58,20 @@
                                       IsEnabled="{Binding IsDatabaseOpen}" />
                         </MenuItem>
                     </Menu>
+                    <Button Command="{Binding ScanFolderCommand}"
+                            IsEnabled="{Binding IsDatabaseOpen}"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimary}"
+                            ToolTip.Tip="Scan a folder">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6">
+                            <PathIcon Data="{StaticResource ScanIconGeometry}"
+                                      Width="16"
+                                      Height="16"
+                                      Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Scan" />
+                        </StackPanel>
+                    </Button>
                     <Button Content="Settings"
                             Background="Transparent"
                             Foreground="{DynamicResource TextPrimary}" />

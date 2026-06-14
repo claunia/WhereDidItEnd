@@ -8,10 +8,14 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Icons -->
+            <StreamGeometry x:Key="ScanIconGeometry">M 10 2 C 5.58 2 2 5.58 2 10 C 2 14.42 5.58 18 10 18 C 11.85 18 13.55 17.37 14.9 16.32 L 20.29 21.71 C 20.68 22.1 21.32 22.1 21.71 21.71 C 22.1 21.32 22.1 20.68 21.71 20.29 L 16.32 14.9 C 17.37 13.55 18 11.85 18 10 C 18 5.58 14.42 2 10 2 Z M 10 4 C 13.31 4 16 6.69 16 10 C 16 13.31 13.31 16 10 16 C 6.69 16 4 13.31 4 10 C 4 6.69 6.69 4 10 4 Z</StreamGeometry>
+
             <!-- Converters -->
             <conv:ThemeIconConverter x:Key="ThemeIconConverter" />
             <conv:ExpandIconConverter x:Key="ExpandIconConverter" />
             <conv:ObjectNullConverter x:Key="ObjectNullConverter" />
+            <conv:ScanStateEqualityConverter x:Key="ScanStateEqualityConverter" />
 
             <ResourceDictionary.ThemeDictionaries>
                 <!-- Light Theme -->

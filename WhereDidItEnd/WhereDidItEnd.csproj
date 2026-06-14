@@ -21,6 +21,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter"/>
     <PackageReference Include="CommunityToolkit.Mvvm"/>
     <PackageReference Include="MessageBox.Avalonia"/>
+    <PackageReference Include="System.IO.Hashing"/>
   </ItemGroup>
 
   <ItemGroup>

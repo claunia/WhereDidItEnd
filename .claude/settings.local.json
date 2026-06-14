@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(dotnet build *)"
+      "Bash(dotnet build *)",
+      "mcp__avalonia-docs__search_avalonia_docs",
+      "mcp__avalonia-docs__lookup_avalonia_api"
     ]
   }
 }

@@ -1,0 +1,159 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WhereDidItEnd.ViewModels"
+        x:Class="WhereDidItEnd.Views.ScanDialog"
+        x:DataType="vm:ScanDialogViewModel"
+        Title="Scan Folder"
+        Width="540"
+        Height="480"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+
+    <Design.DataContext>
+        <vm:ScanDialogViewModel />
+    </Design.DataContext>
+
+    <Grid Margin="20"
+          RowDefinitions="*,Auto"
+          ColumnDefinitions="*">
+        <!-- Setup Panel -->
+        <ScrollViewer Grid.Row="0"
+                      IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}">
+            <StackPanel Spacing="12"
+                        Margin="0,0,0,12">
+                <TextBlock Text="Folder to scan:"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}" />
+                <TextBox Text="{Binding SelectedPath}"
+                         IsReadOnly="True" />
+
+                <TextBlock Text="Volume name:"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="0,8,0,0" />
+                <Border Background="{DynamicResource CardColor}"
+                        Padding="8,6"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderColor}">
+                    <TextBlock Text="{Binding DetectedName}"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </Border>
+
+                <TextBlock Text="Volume Type:"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="0,8,0,0" />
+                <ComboBox ItemsSource="{Binding VolumeTypes}"
+                          SelectedItem="{Binding SelectedVolumeType}" />
+
+                <TextBlock Text="Description (optional):"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="0,8,0,0" />
+                <TextBox Text="{Binding Description}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="80" />
+
+                <TextBlock Text="Location (optional):"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           Margin="0,8,0,0" />
+                <TextBox Text="{Binding Location}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Progress Panel -->
+        <ScrollViewer Grid.Row="0"
+                      IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Scanning}">
+            <StackPanel Spacing="12"
+                        Margin="0,0,0,12">
+                <TextBlock Text="Overall Progress"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}" />
+                <ProgressBar IsIndeterminate="{Binding IsOverallIndeterminate}"
+                             Value="{Binding OverallProgressPercent}"
+                             Minimum="0"
+                             Maximum="100"
+                             Height="24" />
+                <TextBlock Text="{Binding FilesProcessedText}"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontSize="12" />
+
+                <!-- Single-threaded mode: show current file details -->
+                <StackPanel Spacing="8"
+                            IsVisible="{Binding !IsMultiThreaded}"
+                            Margin="0,12,0,0">
+                    <TextBlock Text="Current File"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}" />
+                    <ProgressBar Value="{Binding CurrentFileProgressPercent, FallbackValue=0}"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Height="20" />
+                    <TextBlock Text="{Binding CurrentFileText}"
+                               Foreground="{DynamicResource TextSecondary}"
+                               FontSize="11"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <!-- Multi-threaded mode: show status -->
+                <TextBlock Text="Processing files in parallel..."
+                           IsVisible="{Binding IsMultiThreaded}"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontSize="12"
+                           Margin="0,12,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Completed Panel -->
+        <StackPanel Grid.Row="0"
+                    Spacing="12"
+                    IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Completed}">
+            <TextBlock Text="{Binding ResultMessage}"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimary}" />
+        </StackPanel>
+
+        <!-- Button Bar -->
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,20,0,0">
+            <Button Content="Start Scan"
+                    Command="{Binding StartScanCommand}"
+                    IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}"
+                    Background="{DynamicResource AccentPrimary}"
+                    Foreground="White"
+                    Padding="16,8"
+                    CornerRadius="6" />
+            <Button Content="Cancel"
+                    Command="{Binding CancelCommand}"
+                    IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}"
+                    Background="Transparent"
+                    Foreground="{DynamicResource TextPrimary}"
+                    Padding="16,8"
+                    CornerRadius="6"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderColor}" />
+            <Button Content="Cancel"
+                    Command="{Binding CancelCommand}"
+                    IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Scanning}"
+                    Background="Transparent"
+                    Foreground="{DynamicResource TextPrimary}"
+                    Padding="16,8"
+                    CornerRadius="6"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderColor}" />
+            <Button Content="Close"
+                    Command="{Binding CloseCommand}"
+                    IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Completed}"
+                    Background="{DynamicResource AccentPrimary}"
+                    Foreground="White"
+                    Padding="16,8"
+                    CornerRadius="6" />
+        </StackPanel>
+    </Grid>
+</Window>
