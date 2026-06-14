@@ -1070,24 +1070,23 @@ public sealed class MagicEvaluator
 
                                                     string formatted = FormatNumericValue(longValue, conv, precision, alternate);
 
-                                                    // Apply sign/space for signed formats
+                                                    // Apply sign/space for signed formats (before width padding)
                                                     if(conv == 'd' || conv == 'i')
                                                     {
-                                                        if(longValue < 0)
+                                                        if(longValue >= 0)
                                                         {
-                                                            // Already has minus sign
-                                                        }
-                                                        else if(showSign)
-                                                        {
-                                                            formatted = "+" + formatted;
-                                                        }
-                                                        else if(space)
-                                                        {
-                                                            formatted = " " + formatted;
+                                                            if(showSign)
+                                                            {
+                                                                formatted = "+" + formatted;
+                                                            }
+                                                            else if(space)
+                                                            {
+                                                                formatted = " " + formatted;
+                                                            }
                                                         }
                                                     }
 
-                                                    // Apply width and padding
+                                                    // Apply field width padding
                                                     if(width > formatted.Length)
                                                     {
                                                         if(leftAlign)
@@ -1096,7 +1095,7 @@ public sealed class MagicEvaluator
                                                         }
                                                         else if(zeroPad && (conv == 'd' || conv == 'i' || conv == 'x' || conv == 'X' || conv == 'o' || conv == 'u'))
                                                         {
-                                                            // Zero-padding: handle sign separately
+                                                            // Zero-padding: handle sign/prefix separately
                                                             if(formatted.StartsWith('-') || formatted.StartsWith('+') || formatted.StartsWith(' '))
                                                             {
                                                                 string sign = formatted[0].ToString();
@@ -1136,16 +1135,41 @@ public sealed class MagicEvaluator
 
     private string FormatNumericValue(long value, char format, int precision, bool alternate)
     {
-        return format switch
-               {
-                   'd' or 'i' => value.ToString(),
-                   'u' => ((ulong)value).ToString(),
-                   'x' => ((ulong)value).ToString(precision >= 0 ? $"x{precision}" : "x"),
-                   'X' => ((ulong)value).ToString(precision >= 0 ? $"X{precision}" : "X"),
-                   'o' => ConvertToBase(Math.Abs(value), 8, precision),
-                   'c' => ((char)(value & 0xFF)).ToString(),
-                   _ => value.ToString()
-               };
+        string formatted = format switch
+                           {
+                               'd' or 'i' => value.ToString(),
+                               'u' => ((ulong)value).ToString(),
+                               'x' => ((ulong)value).ToString("x"),
+                               'X' => ((ulong)value).ToString("X"),
+                               'o' => ConvertToBase(Math.Abs(value), 8, -1),
+                               'c' => ((char)(value & 0xFF)).ToString(),
+                               _ => value.ToString()
+                           };
+
+        // Apply precision (minimum digit count for numeric formats)
+        if(precision >= 0 && (format == 'x' || format == 'X' || format == 'o' || format == 'd' || format == 'i' || format == 'u'))
+        {
+            if(formatted.Length < precision)
+            {
+                formatted = formatted.PadLeft(precision, '0');
+            }
+        }
+
+        // Apply alternate form
+        if(alternate && format == 'x')
+        {
+            formatted = "0x" + formatted;
+        }
+        else if(alternate && format == 'X')
+        {
+            formatted = "0X" + formatted;
+        }
+        else if(alternate && format == 'o' && formatted != "0")
+        {
+            formatted = "0" + formatted;
+        }
+
+        return formatted;
     }
 
     private string ConvertToBase(long value, int baseNum, int precision)
