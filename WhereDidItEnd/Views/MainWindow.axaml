@@ -327,7 +327,19 @@
                     Background="{DynamicResource CardColor}"
                     BorderBrush="{DynamicResource BorderColor}"
                     BorderThickness="1,0,0,0">
-                <DockPanel IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}}">
+                <Grid RowDefinitions="*">
+                    <!-- Placeholder when no file selected -->
+                    <TextBlock IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}}"
+                               Text="Select a file to view its details"
+                               FontSize="13"
+                               Foreground="{DynamicResource TextSecondary}"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Padding="16" />
+
+                    <!-- Details panel when file selected -->
+                    <DockPanel IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}">
                     <!-- Header -->
                     <Border DockPanel.Dock="Top"
                             Background="{DynamicResource SurfaceColor}"
@@ -364,19 +376,19 @@
                                         IsVisible="{Binding SelectedFile.ThumbnailBytes, Converter={StaticResource ObjectNullConverter}}">
                                     <Path
                                         Data="{Binding SelectedFile.IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
-                                        Width="48"
-                                        Height="48"
+                                        Width="96"
+                                        Height="96"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
+                                        Stretch="Uniform"
                                         Fill="{DynamicResource TextSecondary}" />
                                 </Border>
                             </Panel>
 
                             <!-- File Info -->
                             <StackPanel Spacing="12">
-                                <Grid ColumnDefinitions="80,*"
-                                      RowDefinitions="Auto,Auto,Auto,Auto,Auto"
-                                      RowSpacing="8">
+                                <!-- Name -->
+                                <Grid ColumnDefinitions="80,*" RowSpacing="8" RowDefinitions="Auto, Auto">
                                     <TextBlock Grid.Row="0"
                                                Grid.Column="0"
                                                Text="Name"
@@ -390,59 +402,49 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                TextTrimming="CharacterEllipsis" />
 
+                                    <!-- Location -->
                                     <TextBlock Grid.Row="1"
                                                Grid.Column="0"
-                                               Text="Type"
+                                               Text="Location"
                                                FontSize="11"
                                                Foreground="{DynamicResource TextSecondary}"
                                                FontWeight="Bold" />
                                     <TextBlock Grid.Row="1"
-                                               Grid.Column="1"
-                                               Text="{Binding SelectedFile.TypeDisplay}"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextPrimary}" />
-
-                                    <TextBlock Grid.Row="2"
-                                               Grid.Column="0"
-                                               Text="Size"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               FontWeight="Bold" />
-                                    <TextBlock Grid.Row="2"
-                                               Grid.Column="1"
-                                               Text="{Binding SelectedFile.SizeDisplay}"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextPrimary}" />
-
-                                    <TextBlock Grid.Row="3"
-                                               Grid.Column="0"
-                                               Text="Modified"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               FontWeight="Bold" />
-                                    <TextBlock Grid.Row="3"
-                                               Grid.Column="1"
-                                               Text="{Binding SelectedFile.ModifiedDisplay}"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextPrimary}" />
-
-                                    <TextBlock Grid.Row="4"
-                                               Grid.Column="0"
-                                               Text="Path"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               FontWeight="Bold" />
-                                    <TextBlock Grid.Row="4"
                                                Grid.Column="1"
                                                Text="{Binding SelectedFileLocationDisplay}"
                                                FontSize="11"
                                                Foreground="{DynamicResource TextPrimary}"
                                                TextWrapping="Wrap" />
                                 </Grid>
+
+                                <!-- Properties from database -->
+                                <ItemsControl ItemsSource="{Binding SelectedFile.Properties}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,0,8" Padding="0,4,8,0">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left"
+                                                               Width="80"
+                                                               Text="{Binding Label}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextSecondary}"
+                                                               FontWeight="Bold"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Value}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextPrimary}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="8,0,0,0" />
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
-                </DockPanel>
+                    </DockPanel>
+                </Grid>
             </Border>
         </Grid>
     </DockPanel>

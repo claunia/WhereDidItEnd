@@ -34,6 +34,8 @@ public partial class FileItem : ObservableObject
     [ObservableProperty]
     private byte[]? thumbnailBytes;
 
+    public IReadOnlyList<FilePropertyRow> Properties { get; init; } = [];
+
     internal VolumeTreeNode? FolderNode { get; set; }
 
     public string SizeDisplay => FormatHelpers.FormatBytes(Size);

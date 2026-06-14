@@ -319,7 +319,13 @@ public partial class MainWindowViewModel : ObservableObject
         WhereDidItEndContext context = DatabaseService.Instance.Context;
 
         List<Volume> dbVolumes =
-            await context.Volumes.Include(v => v.FileNodes).ThenInclude(fn => fn.File).ToListAsync();
+            await context.Volumes
+                .Include(v => v.FileNodes)
+                .ThenInclude(fn => fn.File)
+                .Include(v => v.FileNodes)
+                .ThenInclude(fn => fn.FileNodeTags)
+                .ThenInclude(fnt => fnt.Tag)
+                .ToListAsync();
 
         var refreshed = new ObservableCollection<VolumeTreeNode>();
 
@@ -406,7 +412,8 @@ public partial class MainWindowViewModel : ObservableObject
         MimeType       = fn.File.MimeType,
         IconBytes      = fn.File.Icon,
         ThumbnailBytes = fn.File.Thumbnail,
-        IconKind       = FileIconHelper.GetIconKind(fn.Filename, false, fn.File.MimeType)
+        IconKind       = FileIconHelper.GetIconKind(fn.Filename, false, fn.File.MimeType),
+        Properties     = FilePropertyBuilder.Build(fn)
     };
 
     private static void SetSizeDisplayRecursive(VolumeTreeNode node)
