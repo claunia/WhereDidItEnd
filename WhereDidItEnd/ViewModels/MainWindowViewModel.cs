@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
 using WhereDidItEnd.Database;
 using WhereDidItEnd.Database.Models;
+using WhereDidItEnd.Helpers;
 using WhereDidItEnd.Models;
 using WhereDidItEnd.Services;
 using WhereDidItEnd.Views;
@@ -19,19 +20,26 @@ namespace WhereDidItEnd.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     [ObservableProperty]
-    private string breadcrumb = "Photos / Vacation 2024";
+    private ObservableCollection<VolumeTreeNode> breadcrumbTrail = new();
+
     [ObservableProperty]
-    private ObservableCollection<FileItem> currentFiles;
+    private ObservableCollection<FileItem> currentFiles = new();
+
     [ObservableProperty]
     private bool isDarkMode;
+
     [ObservableProperty]
     private bool isDatabaseOpen;
+
     [ObservableProperty]
     private FileItem? selectedFile;
+
     [ObservableProperty]
-    private MediaVolume? selectedVolume;
+    private VolumeTreeNode? selectedNode;
+
     [ObservableProperty]
-    private ObservableCollection<MediaVolume> volumes;
+    private ObservableCollection<VolumeTreeNode> volumes = new();
+
     [ObservableProperty]
     private string windowTitle = "WhereDidItEnd";
 
@@ -39,118 +47,20 @@ public partial class MainWindowViewModel : ObservableObject
     {
         DatabaseService.Instance.DatabaseStateChanged += OnDatabaseStateChanged;
         OnDatabaseStateChanged(null, EventArgs.Empty);
+    }
 
-        Volumes = new ObservableCollection<MediaVolume>
+    public string SelectedFileLocationDisplay
+    {
+        get
         {
-            new()
-            {
-                Id         = "1",
-                Name       = "External Drive",
-                Icon       = "💾",
-                Size       = "2.5 TB",
-                IsExpanded = true,
-                Children = new ObservableCollection<MediaVolume>
-                {
-                    new()
-                    {
-                        Id         = "1-1",
-                        Name       = "Photos",
-                        Icon       = "🖼️",
-                        Size       = "850 GB",
-                        IsExpanded = true,
-                        Children = new ObservableCollection<MediaVolume>
-                        {
-                            new()
-                            {
-                                Id   = "1-1-1",
-                                Name = "Vacation 2024",
-                                Icon = "📁",
-                                Size = "120 GB"
-                            },
-                            new()
-                            {
-                                Id   = "1-1-2",
-                                Name = "Family Events",
-                                Icon = "📁",
-                                Size = "95 GB"
-                            }
-                        }
-                    },
-                    new()
-                    {
-                        Id   = "1-2",
-                        Name = "Videos",
-                        Icon = "🎬",
-                        Size = "1.2 TB"
-                    }
-                }
-            },
-            new()
-            {
-                Id   = "2",
-                Name = "Desktop Backup",
-                Icon = "🖥️",
-                Size = "1.8 TB"
-            },
-            new()
-            {
-                Id   = "3",
-                Name = "Cloud Archive",
-                Icon = "☁️",
-                Size = "5.2 TB"
-            }
-        };
+            if(SelectedFile is null) return string.Empty;
 
-        CurrentFiles = new ObservableCollection<FileItem>
-        {
-            new()
-            {
-                Id       = "f1",
-                Name     = "IMG_20240615_120534.jpg",
-                Type     = "file",
-                Size     = "4.2 MB",
-                Modified = "2024-06-15",
-                Icon     = "🖼️"
-            },
-            new()
-            {
-                Id       = "f2",
-                Name     = "IMG_20240615_120547.jpg",
-                Type     = "file",
-                Size     = "3.8 MB",
-                Modified = "2024-06-15",
-                Icon     = "🖼️"
-            },
-            new()
-            {
-                Id       = "f3",
-                Name     = "IMG_20240615_130012.jpg",
-                Type     = "file",
-                Size     = "5.1 MB",
-                Modified = "2024-06-15",
-                Icon     = "🖼️"
-            },
-            new()
-            {
-                Id       = "f4",
-                Name     = "Screenshot_20240614.png",
-                Type     = "file",
-                Size     = "1.2 MB",
-                Modified = "2024-06-14",
-                Icon     = "🖼️"
-            },
-            new()
-            {
-                Id       = "f5",
-                Name     = "Subfolder",
-                Type     = "folder",
-                Size     = "256 MB",
-                Modified = "2024-06-15",
-                Icon     = "📁"
-            }
-        };
+            if(SelectedFile.IsDirectory) return SelectedFile.Path;
 
-        SelectedFile = CurrentFiles[0];
+            var breadcrumbPath = string.Join(" / ", BreadcrumbTrail.Select(n => n.Name));
+
+            return string.IsNullOrEmpty(breadcrumbPath) ? SelectedFile.Name : $"{breadcrumbPath} / {SelectedFile.Name}";
+        }
     }
 
     private void OnDatabaseStateChanged(object? sender, EventArgs e)
@@ -169,29 +79,20 @@ public partial class MainWindowViewModel : ObservableObject
         if(Application.Current is {} app) app.RequestedThemeVariant = value ? ThemeVariant.Dark : ThemeVariant.Light;
     }
 
+    partial void OnSelectedNodeChanged(VolumeTreeNode? value)
+    {
+        if(value != null) ShowNode(value);
+    }
+
+    partial void OnSelectedFileChanged(FileItem? value)
+    {
+        OnPropertyChanged(nameof(SelectedFileLocationDisplay));
+    }
+
     private static TopLevel? GetTopLevel() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: {} window }
             ? window
             : null;
-
-    [RelayCommand]
-    public void ToggleVolume(MediaVolume volume)
-    {
-        volume.IsExpanded = !volume.IsExpanded;
-    }
-
-    [RelayCommand]
-    public void SelectVolume(MediaVolume volume)
-    {
-        SelectedVolume = volume;
-        SelectedFile   = null;
-    }
-
-    [RelayCommand]
-    public void SelectFile(FileItem file)
-    {
-        SelectedFile = file;
-    }
 
     [RelayCommand]
     public void ToggleDarkMode()
@@ -231,9 +132,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         if(File.Exists(path))
         {
-            bool confirmed =
-                await DialogService.ShowYesNoAsync("Overwrite File?",
-                                                   $"\"{Path.GetFileName(path)}\" already exists. Overwrite it?");
+            bool confirmed = await DialogService.ShowYesNoAsync("Overwrite File?",
+                                                                $"\"{Path.GetFileName(path)}\" already exists. Overwrite it?");
 
             if(!confirmed) return;
         }
@@ -352,50 +252,167 @@ public partial class MainWindowViewModel : ObservableObject
 
         if(topLevel is Window owner) await dialog.ShowDialog(owner);
 
-        // Refresh volumes after dialog closes
         if(DatabaseService.Instance.IsOpen) await RefreshVolumesAsync();
+    }
+
+    [RelayCommand]
+    public void ShowNode(VolumeTreeNode node)
+    {
+        for(VolumeTreeNode? n = node.Parent; n != null; n = n.Parent) n.IsExpanded = true;
+
+        SelectedNode = node;
+        SelectedFile = null;
+
+        RebuildBreadcrumb(node);
+        RebuildCurrentFiles(node);
+    }
+
+    [RelayCommand]
+    public void NavigateFile(FileItem item)
+    {
+        if(item.IsDirectory && item.FolderNode != null)
+            ShowNode(item.FolderNode);
+        else
+            SelectedFile = item;
+    }
+
+    private void RebuildBreadcrumb(VolumeTreeNode node)
+    {
+        var             trail   = new List<VolumeTreeNode>();
+        VolumeTreeNode? current = node;
+
+        while(current != null)
+        {
+            trail.Insert(0, current);
+            current = current.Parent;
+        }
+
+        BreadcrumbTrail = new ObservableCollection<VolumeTreeNode>(trail);
+    }
+
+    private void RebuildCurrentFiles(VolumeTreeNode node)
+    {
+        var files = new ObservableCollection<FileItem>();
+
+        IEnumerable<FileItem> folderItems = node.Children.OrderBy(c => c.Name)
+                                                .Select(child => new FileItem
+                                                 {
+                                                     Name        = child.Name,
+                                                     Path        = child.Path,
+                                                     IsDirectory = true,
+                                                     Size        = child.SizeBytes,
+                                                     Modified    = null,
+                                                     IconKind    = FileIconKind.Folder,
+                                                     FolderNode  = child
+                                                 });
+
+        foreach(FileItem folderItem in folderItems) files.Add(folderItem);
+
+        IOrderedEnumerable<FileItem> fileItems = node.Files.OrderBy(f => f.Name);
+        foreach(FileItem fileItem in fileItems) files.Add(fileItem);
+
+        CurrentFiles = files;
     }
 
     private async Task RefreshVolumesAsync()
     {
         WhereDidItEndContext context = DatabaseService.Instance.Context;
 
-        List<Volume> dbVolumes = await context.Volumes.Include(v => v.FileNodes).ToListAsync();
+        List<Volume> dbVolumes =
+            await context.Volumes.Include(v => v.FileNodes).ThenInclude(fn => fn.File).ToListAsync();
 
-        var refreshed = new ObservableCollection<MediaVolume>();
+        var refreshed = new ObservableCollection<VolumeTreeNode>();
 
         foreach(Volume v in dbVolumes)
         {
-            var totalSize = (ulong)v.FileNodes.Sum(fn => (long)fn.Size);
-
-            refreshed.Add(new MediaVolume
-            {
-                Id   = v.Id.ToString(),
-                Name = v.Name,
-                Icon = "💾",
-                Size = FormatBytes(totalSize)
-            });
+            VolumeTreeNode volumeTree = BuildVolumeTree(v);
+            refreshed.Add(volumeTree);
         }
 
         Volumes = refreshed;
     }
 
-    private static string FormatBytes(ulong bytes)
+    private static VolumeTreeNode BuildVolumeTree(Volume v)
     {
-        string[] sizes =
+        var root = new VolumeTreeNode
         {
-            "B", "KB", "MB", "GB", "TB"
+            Id       = v.Id.ToString(),
+            Name     = v.Name,
+            Path     = "",
+            VolumeId = v.Id,
+            IconKind = FileIconKind.Volume
         };
 
-        double len   = bytes;
-        var    order = 0;
-
-        while(len >= 1024 && order < sizes.Length - 1)
+        var index = new Dictionary<string, VolumeTreeNode>
         {
-            order++;
-            len = len / 1024;
+            [""] = root
+        };
+
+        foreach(FileNode fn in v.FileNodes)
+        {
+            string         dir      = GetDirectory(fn.Path);
+            VolumeTreeNode folder   = GetOrCreateFolder(index, dir, v.Id, root);
+            FileItem       fileItem = MapToFileItem(fn);
+            folder.Files.Add(fileItem);
+
+            for(VolumeTreeNode? n = folder; n != null; n = n.Parent) n.SizeBytes += fn.Size;
         }
 
-        return $"{len:0.##} {sizes[order]}";
+        SetSizeDisplayRecursive(root);
+
+        return root;
+    }
+
+    private static string GetDirectory(string path)
+    {
+        int lastSlash = path.LastIndexOf('/');
+
+        return lastSlash < 0 ? "" : path.Substring(0, lastSlash);
+    }
+
+    private static VolumeTreeNode GetOrCreateFolder(Dictionary<string, VolumeTreeNode> index, string path, int volumeId,
+                                                    VolumeTreeNode                     root)
+    {
+        if(index.TryGetValue(path, out VolumeTreeNode? existing)) return existing;
+
+        string         parentPath   = GetDirectory(path);
+        VolumeTreeNode parentFolder = GetOrCreateFolder(index, parentPath, volumeId, root);
+
+        string folderName = string.IsNullOrEmpty(path) ? "" : path.Split('/').Last();
+
+        var newFolder = new VolumeTreeNode
+        {
+            Name     = folderName,
+            Path     = path,
+            VolumeId = volumeId,
+            IconKind = FileIconKind.Folder,
+            Parent   = parentFolder
+        };
+
+        parentFolder.Children.Add(newFolder);
+        index[path] = newFolder;
+
+        return newFolder;
+    }
+
+    private static FileItem MapToFileItem(FileNode fn) => new()
+    {
+        Name           = fn.Filename,
+        Path           = fn.Path,
+        IsDirectory    = false,
+        Size           = fn.Size,
+        Modified       = fn.LastModified,
+        FileType       = fn.File.Type,
+        MimeType       = fn.File.MimeType,
+        IconBytes      = fn.File.Icon,
+        ThumbnailBytes = fn.File.Thumbnail,
+        IconKind       = FileIconHelper.GetIconKind(fn.Filename, false, fn.File.MimeType)
+    };
+
+    private static void SetSizeDisplayRecursive(VolumeTreeNode node)
+    {
+        foreach(VolumeTreeNode child in node.Children) SetSizeDisplayRecursive(child);
+
+        node.Size = FormatHelpers.FormatBytes(node.SizeBytes);
     }
 }

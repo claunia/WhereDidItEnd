@@ -3,18 +3,34 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace WhereDidItEnd.Models;
 
-public partial class MediaVolume : ObservableObject
+public partial class VolumeTreeNode : ObservableObject
 {
     [ObservableProperty]
-    private ObservableCollection<MediaVolume> children = new();
+    private ObservableCollection<VolumeTreeNode> children = new();
+
     [ObservableProperty]
-    private string icon = "💾";
+    private ObservableCollection<FileItem> files = new();
+
+    [ObservableProperty]
+    private FileIconKind iconKind = FileIconKind.Folder;
+
     [ObservableProperty]
     private string id = string.Empty;
+
     [ObservableProperty]
     private bool isExpanded;
+
     [ObservableProperty]
     private string name = string.Empty;
+
     [ObservableProperty]
     private string size = string.Empty;
+
+    public int VolumeId { get; init; }
+
+    public string Path { get; init; } = string.Empty;
+
+    public ulong SizeBytes { get; set; }
+
+    public VolumeTreeNode? Parent { get; set; }
 }
