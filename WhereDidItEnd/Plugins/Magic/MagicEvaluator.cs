@@ -9,7 +9,11 @@ namespace WhereDidItEnd.Plugins.Magic;
 /// </summary>
 public sealed class MagicEvaluator
 {
-    private const    int           MaxRecursionDepth = 100;
+    private const int MaxRecursionDepth = 100;
+
+    // Matches printf-style integer conversions, e.g. %d, %02u, %#8.8x, %ld, %lld.
+    private static readonly Regex NumericFormatRegex =
+        new(@"%([-+ 0#]*)(\d*)(?:\.(\d+))?(?:hh|h|ll|l|L|q|j|z|t)?([dioxXu])", RegexOptions.Compiled);
     private readonly MagicDatabase _database;
 
     public MagicEvaluator(MagicDatabase database) => _database = database;
@@ -34,6 +38,12 @@ public sealed class MagicEvaluator
             if(result != null) matches.Add((result.Strength, result.Description, result.MimeType, result.Extensions));
         }
 
+        // A rule chain that produced no printable text isn't a usable identification
+        // (real `file` never prints an empty line), so it loses to any rule that did.
+        var withText = matches.Where(m => !string.IsNullOrEmpty(m.description)).ToList();
+
+        if(withText.Count > 0) matches = withText;
+
         if(matches.Count == 0) return MagicMatchResult.NoMatch;
 
         // Sort by strength descending, then by order
@@ -44,7 +54,8 @@ public sealed class MagicEvaluator
     }
 
     private MatchState? EvaluateChain(MagicEntry[] entries,        byte[] buffer, long fileLength, long baseOffset,
-                                      ref int      recursionDepth, long   parentEoffset)
+                                      ref int      recursionDepth, long   parentEoffset, bool combineSiblings = false,
+                                      bool         flipEndian = false)
     {
         if(recursionDepth > MaxRecursionDepth) return null;
 
@@ -60,29 +71,57 @@ public sealed class MagicEvaluator
                 continue;
             }
 
-            if(entry.Type.Kind == MagicTypeKind.Clear)
-            {
-                // Clear: reset sibling match flag but don't produce output
-                anySiblingMatched = false;
-
-                continue;
-            }
-
             if(entry.Type.Kind == MagicTypeKind.Unknown)
             {
                 // Skip unsupported types
                 continue;
             }
 
-            // Resolve offset
-            long localOffset  = ResolveOffset(entry.Offset, parentEoffset);
-            long actualOffset = localOffset + baseOffset;
+            // Resolve offset and determine the base offset for this entry's children
+            long actualOffset;
+            long childBaseOffset = baseOffset;
+
+            switch(entry.Offset.Kind)
+            {
+                case MagicOffsetKind.Absolute when entry.Offset.Value < 0:
+                    // Negative absolute offsets (continuation level 0 only) are relative to
+                    // the end of the file, and establish a new base for this entry's children.
+                    actualOffset    = fileLength + entry.Offset.Value;
+                    childBaseOffset = actualOffset;
+
+                    break;
+
+                case MagicOffsetKind.Absolute:
+                    actualOffset = baseOffset + entry.Offset.Value;
+
+                    break;
+
+                case MagicOffsetKind.RelativeToPreviousMatch:
+                    actualOffset = parentEoffset + entry.Offset.Value;
+
+                    break;
+
+                case MagicOffsetKind.Indirect:
+                    long pointerPos = baseOffset + entry.Offset.Value;
+
+                    if(!TryReadIndirectPointer(entry, buffer, pointerPos, flipEndian, out long pointerValue)) continue;
+
+                    actualOffset = pointerValue + entry.Offset.IndirectAdjustment;
+
+                    // childBaseOffset stays as baseOffset: this entry's own continuation
+                    // children (deeper '>' levels in the same magic file) share the same
+                    // coordinate base as this entry - only a `use` subroutine's body (or
+                    // the "indirect" TYPE's restart) gets actualOffset as a new base.
+                    break;
+
+                default:
+                    actualOffset = 0;
+
+                    break;
+            }
 
             // Skip entries with out-of-bounds offsets
-            if(actualOffset < 0 || actualOffset >= fileLength)
-            {
-                continue;
-            }
+            if(actualOffset < 0 || actualOffset >= fileLength) continue;
 
             // Try to match this entry
             var state = new MatchState
@@ -99,12 +138,19 @@ public sealed class MagicEvaluator
                     {
                         recursionDepth++;
 
+                        // A leading '^'/'\^' on the use target ("use \^elf-le") flips
+                        // big/little-endian for every numeric/date/float read in the
+                        // named subroutine (and anything it in turn uses/indirects into).
+                        bool useFlipEndian = flipEndian ^ entry.UseFlipEndian;
+
                         MatchState? useResult = EvaluateChain(entry.ResolvedUse.Children.ToArray(),
                                                               buffer,
                                                               fileLength,
                                                               actualOffset,
                                                               ref recursionDepth,
-                                                              0);
+                                                              0,
+                                                              true,
+                                                              useFlipEndian);
 
                         recursionDepth--;
 
@@ -121,23 +167,32 @@ public sealed class MagicEvaluator
                     break;
 
                 case MagicTypeKind.Indirect:
-                    // Read pointer value from file
-                    if(TryReadIndirectPointer(entry, buffer, actualOffset, out long pointerValue))
+                    // The "indirect" type itself does not read another pointer: actualOffset
+                    // (resolved from this entry's offset spec, which may itself be an
+                    // indirect/synchsafe pointer dereference) is the absolute position to
+                    // restart top-level magic evaluation at, as if it were a new file.
+                    if(actualOffset != 0)
                     {
                         recursionDepth++;
 
                         MatchState? indirectResult = EvaluateChain(_database.TopLevelRules.ToArray(),
                                                                    buffer,
                                                                    fileLength,
-                                                                   pointerValue,
+                                                                   actualOffset,
                                                                    ref recursionDepth,
-                                                                   0);
+                                                                   0,
+                                                                   flipEndian: flipEndian);
 
                         recursionDepth--;
 
-                        if(indirectResult != null)
+                        // FILE_INDIRECT only "matches" (and prints its own message,
+                        // e.g. "\b, contains:") if the recursive evaluation actually
+                        // produced a description.
+                        if(indirectResult != null && !string.IsNullOrEmpty(indirectResult.Description))
                         {
-                            state.Description =   indirectResult.Description;
+                            string ownMessage = FormatMessage(entry.MessageTemplate, null);
+
+                            state.Description =   JoinMessages(ownMessage, indirectResult.Description);
                             state.MimeType    ??= indirectResult.MimeType;
                             state.Extensions  ??= indirectResult.Extensions;
                             state.Strength    +=  indirectResult.Strength;
@@ -153,72 +208,168 @@ public sealed class MagicEvaluator
 
                     break;
 
+                case MagicTypeKind.Clear:
+                    // Clear matches unconditionally and prints its own message
+                    // (e.g. "\b,"), but resets the sibling-match flag for the
+                    // siblings that follow it rather than setting it.
+                    matched           = true;
+                    state.Description = FormatMessage(entry.MessageTemplate, null);
+
+                    break;
+
                 default:
                     // All other types: read and compare
-                    if(TryMatchEntry(entry, buffer, fileLength, actualOffset, state)) matched = true;
+                    if(TryMatchEntry(entry, buffer, fileLength, actualOffset, state, flipEndian)) matched = true;
 
                     break;
             }
 
             if(matched)
             {
-                anySiblingMatched = true;
+                // Clear "matches" for output purposes but resets the sibling-match
+                // flag for subsequent siblings instead of setting it.
+                anySiblingMatched = entry.Type.Kind != MagicTypeKind.Clear;
 
                 // Update eoffset for children
                 long eoffset = state.MatchOffset + state.MatchLength;
 
-                // Evaluate children
-                foreach(MagicEntry child in entry.Children)
+                // Evaluate all children together (not one-by-one): default/clear
+                // sibling-tracking (COND_ELSE) only works when siblings share one
+                // EvaluateChain call's anySiblingMatched state, and every matching
+                // sibling contributes to the description (combineSiblings).
+                if(entry.Children.Count > 0)
                 {
-                    MatchState? childResult = EvaluateChain(new[]
-                                                            {
-                                                                child
-                                                            },
-                                                            buffer,
-                                                            fileLength,
-                                                            baseOffset,
-                                                            ref recursionDepth,
-                                                            eoffset);
+                    MatchState? childrenResult = EvaluateChain(entry.Children.ToArray(),
+                                                               buffer,
+                                                               fileLength,
+                                                               childBaseOffset,
+                                                               ref recursionDepth,
+                                                               eoffset,
+                                                               true,
+                                                               flipEndian);
 
-                    if(childResult != null)
+                    if(childrenResult != null)
                     {
-                        state.Description =   JoinMessages(state.Description, childResult.Description);
-                        state.MimeType    ??= childResult.MimeType;
-                        state.Extensions  ??= childResult.Extensions;
-                        state.Strength    +=  childResult.Strength;
+                        state.Description =   JoinMessages(state.Description, childrenResult.Description);
+                        state.MimeType    ??= childrenResult.MimeType;
+                        state.Extensions  ??= childrenResult.Extensions;
+                        state.Strength    +=  childrenResult.Strength;
                     }
                 }
 
-                // First matching top-level rule wins
                 if(chainResult == null)
-                    chainResult                                            = state;
-                else if(state.Strength > chainResult.Strength) chainResult = state;
+                    chainResult = state;
+                else if(combineSiblings)
+                {
+                    // Subroutine bodies: every matching sibling contributes to the result.
+                    chainResult.Description =   JoinMessages(chainResult.Description, state.Description);
+                    chainResult.MimeType    ??= state.MimeType;
+                    chainResult.Extensions  ??= state.Extensions;
+                    chainResult.Strength    +=  state.Strength;
+                }
+                else
+                {
+                    // A rule chain producing no printable text loses to one that does
+                    // (real `file` never prints an empty line for a candidate match),
+                    // regardless of strength. Otherwise, highest strength wins.
+                    bool stateHasText = !string.IsNullOrEmpty(state.Description);
+                    bool bestHasText  = !string.IsNullOrEmpty(chainResult.Description);
+
+                    if(stateHasText && !bestHasText)
+                        chainResult                                                                           = state;
+                    else if(stateHasText == bestHasText && state.Strength > chainResult.Strength) chainResult = state;
+                }
             }
         }
 
         return chainResult;
     }
 
-    private long ResolveOffset(MagicOffset offset, long parentEoffset)
-    {
-        return offset.Kind switch
-               {
-                   MagicOffsetKind.Absolute                => offset.Value,
-                   MagicOffsetKind.RelativeToPreviousMatch => parentEoffset + offset.Value,
-                   _                                       => 0
-               };
-    }
-
-    private bool TryReadIndirectPointer(MagicEntry entry, byte[] buffer, long offset, out long pointerValue)
+    private bool TryReadIndirectPointer(MagicEntry entry, byte[] buffer, long offset, bool flipEndian,
+                                        out long   pointerValue)
     {
         pointerValue = 0;
 
-        // Indirect offsets are stored in OperatorRawValue or need special handling
-        // For now, return false as indirect is complex and rarely used
-        return false;
+        MagicOffset off = entry.Offset;
+
+        int size = off.IndirectSizeChar switch
+                   {
+                       'b' or 'c' => 1,
+                       's'        => 2,
+                       'l'        => 4,
+                       'q'        => 8,
+                       'h'        => 2,
+                       'm'        => 4,
+                       _          => 4
+                   };
+
+        if(offset < 0 || offset + size > buffer.Length) return false;
+
+        byte[] bytes = buffer[(int)offset..(int)(offset + size)];
+
+        MagicEndian endian = FlipEndian(off.IndirectEndian, flipEndian);
+
+        if(endian == MagicEndian.Me)
+            bytes = ApplyMiddleEndian(bytes);
+        else if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            bytes                                                                   = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
+
+        pointerValue = size switch
+                       {
+                           1 => bytes[0],
+                           2 => BitConverter.ToUInt16(bytes, 0),
+                           4 => BitConverter.ToUInt32(bytes, 0),
+                           8 => unchecked((long)BitConverter.ToUInt64(bytes, 0)),
+                           _ => 0
+                       };
+
+        // ID3 "synchsafe" integer: 28-bit value packed 7 bits per byte (high bit of
+        // each byte unused). Used by ID3v2 tag size fields, e.g. (6.I+10).
+        if(off.IndirectSizeChar == 'i')
+        {
+            var v = (uint)pointerValue;
+
+            pointerValue = (v >> 0  & 0x7f) << 0  |
+                           (v >> 8  & 0x7f) << 7  |
+                           (v >> 16 & 0x7f) << 14 |
+                           (v >> 24 & 0x7f) << 21;
+        }
+
+        return true;
     }
 
-    private bool TryMatchEntry(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
+    /// <summary>
+    ///     Sign-extends an N-byte bit pattern (zero-extended into a ulong) to a 64-bit
+    ///     signed value, matching libmagic's file_signextend() for signed numeric types.
+    /// </summary>
+    private static long SignExtend(ulong pattern, int sizeBytes) => sizeBytes switch
+                                                                    {
+                                                                        1 => (sbyte)pattern,
+                                                                        2 => (short)pattern,
+                                                                        4 => (int)pattern,
+                                                                        _ => (long)pattern
+                                                                    };
+
+    /// <summary>
+    ///     Implements libmagic's cvt_flip: when evaluating inside a `use \^name` subroutine,
+    ///     big- and little-endian numeric/date/float/double types are swapped. Native and
+    ///     middle-endian (Me) are unaffected.
+    /// </summary>
+    private static MagicEndian FlipEndian(MagicEndian endian, bool flip)
+    {
+        if(!flip) return endian;
+
+        return endian switch
+               {
+                   MagicEndian.Big    => MagicEndian.Little,
+                   MagicEndian.Little => MagicEndian.Big,
+                   _                  => endian
+               };
+    }
+
+    private bool TryMatchEntry(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state,
+                               bool       flipEndian = false)
     {
         // Check bounds for fixed-size types
         int typeSize = entry.Type.SizeBytes;
@@ -231,11 +382,11 @@ public sealed class MagicEvaluator
         return entry.Type.Kind switch
                {
                    MagicTypeKind.Byte or MagicTypeKind.Short or MagicTypeKind.Long or MagicTypeKind.Quad =>
-                       TryMatchNumeric(entry, buffer, offset, state),
+                       TryMatchNumeric(entry, buffer, offset, state, flipEndian),
 
-                   MagicTypeKind.Float => TryMatchFloat(entry, buffer, offset, state),
+                   MagicTypeKind.Float => TryMatchFloat(entry, buffer, offset, state, flipEndian),
 
-                   MagicTypeKind.Double => TryMatchDouble(entry, buffer, offset, state),
+                   MagicTypeKind.Double => TryMatchDouble(entry, buffer, offset, state, flipEndian),
 
                    MagicTypeKind.String => TryMatchString(entry, buffer, offset, state),
 
@@ -251,12 +402,13 @@ public sealed class MagicEvaluator
                     or MagicTypeKind.LDate
                     or MagicTypeKind.QDate
                     or MagicTypeKind.QLDate
-                    or MagicTypeKind.QWDate => TryMatchDate(entry, buffer, offset, state),
+                    or MagicTypeKind.QWDate => TryMatchDate(entry, buffer, offset, state, flipEndian),
 
                    MagicTypeKind.MsDosDate or MagicTypeKind.MsDosTime => TryMatchMsDosDateTime(entry,
                        buffer,
                        offset,
-                       state),
+                       state,
+                       flipEndian),
 
                    MagicTypeKind.Guid => TryMatchGuid(entry, buffer, offset, state),
 
@@ -266,7 +418,8 @@ public sealed class MagicEvaluator
                };
     }
 
-    private bool TryMatchNumeric(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchNumeric(MagicEntry entry, byte[] buffer, long offset, MatchState state,
+                                 bool       flipEndian = false)
     {
         int sizeBytes = entry.Type.SizeBytes;
 
@@ -276,28 +429,35 @@ public sealed class MagicEvaluator
         byte[] bytes = buffer[(int)offset..(int)(offset + sizeBytes)];
 
         // Apply endianness
-        if(entry.Type.Endian == MagicEndian.Big && BitConverter.IsLittleEndian)
-            bytes                                          = bytes.Reverse().ToArray();
-        else if(entry.Type.Endian == MagicEndian.Me) bytes = ApplyMiddleEndian(bytes);
+        MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
 
-        // Read as typed value
-        long value = entry.Type.Kind switch
-                     {
-                         MagicTypeKind.Byte => entry.Type.Unsigned ? bytes[0] : (sbyte)bytes[0],
-                         MagicTypeKind.Short => entry.Type.Unsigned
-                                                    ? BitConverter.ToUInt16(bytes, 0)
-                                                    : BitConverter.ToInt16(bytes, 0),
-                         MagicTypeKind.Long => entry.Type.Unsigned
-                                                   ? BitConverter.ToUInt32(bytes, 0)
-                                                   : BitConverter.ToInt32(bytes, 0),
-                         MagicTypeKind.Quad => entry.Type.Unsigned
-                                                   ? (long)BitConverter.ToUInt64(bytes, 0)
-                                                   : BitConverter.ToInt64(bytes, 0),
-                         _ => 0
-                     };
+        if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            bytes = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian)
+            bytes                               = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Me) bytes = ApplyMiddleEndian(bytes);
 
-        // Apply mask
-        if(entry.Type.Mask.HasValue) value = (long)((ulong)value & entry.Type.Mask.Value);
+        // Read the raw bit pattern, zero-extended to 64 bits.
+        ulong pattern = entry.Type.Kind switch
+                        {
+                            MagicTypeKind.Byte  => bytes[0],
+                            MagicTypeKind.Short => BitConverter.ToUInt16(bytes, 0),
+                            MagicTypeKind.Long  => BitConverter.ToUInt32(bytes, 0),
+                            MagicTypeKind.Quad  => BitConverter.ToUInt64(bytes, 0),
+                            _                   => 0
+                        };
+
+        // Apply mask as a same-width bit-pattern AND, then sign-extend (or zero-extend
+        // for unsigned types) the masked pattern to a 64-bit value. Order matters: a
+        // mask like "lelong&0xfffffffe 0xfeedface" must be applied to the 32-bit pattern
+        // before sign extension, matching libmagic's mconvert()+file_signextend().
+        if(entry.Type.Mask.HasValue) pattern &= entry.Type.Mask.Value;
+
+        long value = entry.Type.Unsigned ? (long)pattern : SignExtend(pattern, sizeBytes);
+
+        // Apply numeric divisor/modulo suffixes (e.g. ubyte/10, ubyte%10)
+        if(entry.Type.NumericDivisor is long divisor && divisor != 0) value /= divisor;
+        if(entry.Type.NumericModulo is long modulo   && modulo  != 0) value %= modulo;
 
         state.MatchLength = sizeBytes;
 
@@ -336,13 +496,17 @@ public sealed class MagicEvaluator
         return matches;
     }
 
-    private bool TryMatchFloat(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchFloat(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
     {
         if(offset + 4 > buffer.Length) return false;
 
         byte[] bytes = buffer[(int)offset..(int)(offset + 4)];
 
-        if(entry.Type.Endian == MagicEndian.Big && BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
+        MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
+
+        if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            bytes                                                                   = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
 
         var value = BitConverter.ToSingle(bytes, 0);
         state.MatchLength = 4;
@@ -377,13 +541,17 @@ public sealed class MagicEvaluator
         return matches;
     }
 
-    private bool TryMatchDouble(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchDouble(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
     {
         if(offset + 8 > buffer.Length) return false;
 
         byte[] bytes = buffer[(int)offset..(int)(offset + 8)];
 
-        if(entry.Type.Endian == MagicEndian.Big && BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
+        MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
+
+        if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            bytes                                                                   = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
 
         var value = BitConverter.ToDouble(bytes, 0);
         state.MatchLength = 8;
@@ -422,11 +590,43 @@ public sealed class MagicEvaluator
     {
         if(entry.ComparisonBytes == null || entry.ComparisonBytes.Length == 0) return false;
 
-        if(offset + entry.ComparisonBytes.Length > buffer.Length) return false;
+        byte[] pattern = entry.ComparisonBytes;
 
-        byte[] pattern   = entry.ComparisonBytes;
+        // Relational operators on string compare the bytes themselves: libmagic's
+        // file_strncmp computes the signed difference of the first differing byte
+        // (file byte minus pattern byte), and '>'/'<' test that difference against 0.
+        if(entry.Operator is MagicOperator.Greater or MagicOperator.Less)
+        {
+            var compareLength = (int)Math.Min(pattern.Length, buffer.Length - offset);
+
+            if(compareLength < 0) return false;
+
+            var diff = 0;
+
+            for(var i = 0; i < compareLength; i++)
+            {
+                diff = buffer[offset + i] - pattern[i];
+
+                if(diff != 0) break;
+            }
+
+            if(diff == 0 && compareLength < pattern.Length) diff = -1;
+
+            bool relMatches = entry.Operator == MagicOperator.Greater ? diff > 0 : diff < 0;
+
+            if(!relMatches) return false;
+
+            state.MatchLength = compareLength;
+            state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, string.Empty);
+            if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+            if(entry.Extensions != null) state.Extensions = entry.Extensions;
+
+            return true;
+        }
+
+        if(offset + pattern.Length > buffer.Length) return false;
+
         byte[] fileBytes = buffer[(int)offset..(int)(offset + pattern.Length)];
-
 
         bool matches = BytesEqual(fileBytes, pattern, entry.Type.StringFlags);
         state.MatchLength = pattern.Length;
@@ -439,8 +639,8 @@ public sealed class MagicEvaluator
         {
             // Only extract file bytes if the message template needs them (%s)
             string extractedStr = entry.MessageTemplate?.Contains("%s") == true
-                ? Encoding.Latin1.GetString(fileBytes)
-                : string.Empty;
+                                      ? Encoding.Latin1.GetString(fileBytes)
+                                      : string.Empty;
 
             state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, extractedStr);
             if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
@@ -549,6 +749,26 @@ public sealed class MagicEvaluator
         byte[] stringBytes  = buffer[(int)(offset + lengthSize)..(int)(offset + lengthSize + stringLength)];
         string extractedStr = Encoding.Latin1.GetString(stringBytes);
 
+        // Compare against pattern unless operator is "always match" (x)
+        if(entry.Operator is MagicOperator.Greater or MagicOperator.Less)
+        {
+            if(entry.ComparisonNumeric is not long compareLength) return false;
+
+            if(entry.Operator == MagicOperator.Greater && !(stringLength > compareLength)) return false;
+            if(entry.Operator == MagicOperator.Less    && !(stringLength < compareLength)) return false;
+        }
+        else if(entry.Operator != MagicOperator.Always)
+        {
+            byte[] pattern = entry.ComparisonBytes ?? Array.Empty<byte>();
+
+            bool matches = pattern.Length     > 0               &&
+                           stringBytes.Length >= pattern.Length &&
+                           BytesEqual(stringBytes[..pattern.Length], pattern, entry.Type.StringFlags);
+
+            if(entry.Operator == MagicOperator.Equal    && !matches) return false;
+            if(entry.Operator == MagicOperator.NotEqual && matches) return false;
+        }
+
         state.MatchLength = lengthSize + (int)stringLength;
         state.Description = FormatMessage(entry.MessageTemplate, extractedStr);
         if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
@@ -583,7 +803,7 @@ public sealed class MagicEvaluator
         return false;
     }
 
-    private bool TryMatchDate(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchDate(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
     {
         int dateSize = entry.Type.Kind == MagicTypeKind.Quad   ||
                        entry.Type.Kind == MagicTypeKind.QLDate ||
@@ -593,13 +813,23 @@ public sealed class MagicEvaluator
 
         if(offset + dateSize > buffer.Length) return false;
 
+        byte[] dateBytes = buffer[(int)offset..(int)(offset + dateSize)];
+
+        MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
+
+        if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            dateBytes = dateBytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian)
+            dateBytes                               = dateBytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Me) dateBytes = ApplyMiddleEndian(dateBytes);
+
         long epochSeconds = entry.Type.Kind switch
                             {
-                                MagicTypeKind.Date   => BitConverter.ToInt32(buffer, (int)offset),
-                                MagicTypeKind.LDate  => BitConverter.ToInt32(buffer, (int)offset),
-                                MagicTypeKind.QDate  => BitConverter.ToInt64(buffer, (int)offset),
-                                MagicTypeKind.QLDate => BitConverter.ToInt64(buffer, (int)offset),
-                                MagicTypeKind.QWDate => BitConverter.ToInt32(buffer, (int)offset),
+                                MagicTypeKind.Date   => BitConverter.ToInt32(dateBytes, 0),
+                                MagicTypeKind.LDate  => BitConverter.ToInt32(dateBytes, 0),
+                                MagicTypeKind.QDate  => BitConverter.ToInt64(dateBytes, 0),
+                                MagicTypeKind.QLDate => BitConverter.ToInt64(dateBytes, 0),
+                                MagicTypeKind.QWDate => BitConverter.ToInt32(dateBytes, 0),
                                 _                    => 0
                             };
 
@@ -622,11 +852,20 @@ public sealed class MagicEvaluator
         return true;
     }
 
-    private bool TryMatchMsDosDateTime(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchMsDosDateTime(MagicEntry entry, byte[] buffer, long offset, MatchState state,
+                                       bool       flipEndian = false)
     {
         if(offset + 2 > buffer.Length) return false;
 
-        var value = BitConverter.ToUInt16(buffer, (int)offset);
+        byte[] bytes = buffer[(int)offset..(int)(offset + 2)];
+
+        MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
+
+        if(endian == MagicEndian.Big && BitConverter.IsLittleEndian)
+            bytes                                                                   = bytes.Reverse().ToArray();
+        else if(endian == MagicEndian.Little && !BitConverter.IsLittleEndian) bytes = bytes.Reverse().ToArray();
+
+        var value = BitConverter.ToUInt16(bytes, 0);
         state.MatchLength = 2;
 
         string dateTimeStr;
@@ -636,7 +875,11 @@ public sealed class MagicEvaluator
             int day   = value      & 0x1F;
             int month = value >> 5 & 0x0F;
             int year  = (value >> 9 & 0x7F) + 1980;
-            dateTimeStr = $"{month:D2}/{day:D2}/{year}";
+
+            string[] monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            string   monthName  = month is >= 1 and <= 12 ? monthNames[month - 1] : "???";
+
+            dateTimeStr = $"{monthName} {day,2} {year}";
         }
         else
         {
@@ -677,12 +920,11 @@ public sealed class MagicEvaluator
         return false;
     }
 
-    private bool TryMatchDer(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
-    {
+    private bool TryMatchDer(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state) =>
+
         // DER matching is not fully implemented - skip for now
         // A complete implementation would parse ASN.1 BER/DER structures
-        return false;
-    }
+        false;
 
     private bool BytesEqual(byte[] a, byte[] b, StringFlags flags)
     {
@@ -754,40 +996,52 @@ public sealed class MagicEvaluator
     {
         if(string.IsNullOrEmpty(template)) return string.Empty;
 
-        var result = new StringBuilder(template);
+        string result = template;
 
         if(value is long longValue)
         {
-            ReplaceFormatSpecifier(result, "%d",   longValue.ToString());
-            ReplaceFormatSpecifier(result, "%u",   ((ulong)longValue).ToString());
-            ReplaceFormatSpecifier(result, "%x",   longValue.ToString("x"));
-            ReplaceFormatSpecifier(result, "%X",   longValue.ToString("X"));
-            ReplaceFormatSpecifier(result, "%o",   Convert.ToString(longValue, 8));
-            ReplaceFormatSpecifier(result, "%ld",  longValue.ToString());
-            ReplaceFormatSpecifier(result, "%lld", longValue.ToString());
+            result = NumericFormatRegex.Replace(result,
+                                                match =>
+                                                {
+                                                    string flags    = match.Groups[1].Value;
+                                                    string widthStr = match.Groups[2].Value;
+                                                    char   conv     = match.Groups[4].Value[0];
 
-            if(longValue >= 0 && longValue <= 127) ReplaceFormatSpecifier(result, "%c", ((char)longValue).ToString());
+                                                    string digits = conv switch
+                                                                    {
+                                                                        'x' => ((ulong)longValue).ToString("x"),
+                                                                        'X' => ((ulong)longValue).ToString("X"),
+                                                                        'o' => Convert.ToString(longValue, 8),
+                                                                        'u' => ((ulong)longValue).ToString(),
+                                                                        _   => longValue.ToString()
+                                                                    };
+
+                                                    if(flags.Contains('#'))
+                                                    {
+                                                        if((conv == 'x' || conv == 'X') && longValue != 0)
+                                                            digits = (conv == 'x' ? "0x" : "0X") + digits;
+                                                        else if(conv == 'o' && !digits.StartsWith('0'))
+                                                            digits = "0" + digits;
+                                                    }
+
+                                                    if(int.TryParse(widthStr, out int width) && digits.Length < width)
+                                                        digits = flags.Contains('0')
+                                                                     ? digits.PadLeft(width, '0')
+                                                                     : digits.PadLeft(width);
+
+                                                    return digits;
+                                                });
+
+            if(longValue >= 0 && longValue <= 127) result = result.Replace("%c", ((char)longValue).ToString());
         }
         else if(value is double doubleValue)
         {
-            ReplaceFormatSpecifier(result, "%d", ((long)doubleValue).ToString());
-            ReplaceFormatSpecifier(result, "%f", doubleValue.ToString("F6"));
+            result = result.Replace("%d", ((long)doubleValue).ToString());
+            result = result.Replace("%f", doubleValue.ToString("F6"));
         }
-        else if(value is string stringValue) ReplaceFormatSpecifier(result, "%s", stringValue);
+        else if(value is string stringValue) result = result.Replace("%s", stringValue);
 
-        return result.ToString();
-    }
-
-    private void ReplaceFormatSpecifier(StringBuilder sb, string format, string replacement)
-    {
-        var idx = 0;
-
-        while((idx = sb.ToString().IndexOf(format, idx)) >= 0)
-        {
-            sb.Remove(idx, format.Length);
-            sb.Insert(idx, replacement);
-            idx += replacement.Length;
-        }
+        return result;
     }
 
     private string JoinMessages(string parent, string child)

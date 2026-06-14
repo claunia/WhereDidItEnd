@@ -65,6 +65,13 @@ public sealed class MagicEntry
     public string?     UseTarget      { get; set; } // Non-null if Type.Kind == Use
     public MagicEntry? ResolvedUse    { get; set; } // Cached resolved subroutine
 
+    /// <summary>
+    ///     True if Type.Kind == Use and UseTarget had a leading '^'/'\^' (e.g. "use \^elf-le"):
+    ///     the named subroutine, and everything it in turn uses/indirects into, is evaluated
+    ///     with all big/little-endian numeric and date types swapped.
+    /// </summary>
+    public bool UseFlipEndian { get; set; }
+
     public string SourceFile { get; set; } = string.Empty;
     public int    LineNumber { get; set; }
 }

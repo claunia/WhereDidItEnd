@@ -123,15 +123,35 @@ internal static class MagicFileParser
         if(entry.Type.Kind == MagicTypeKind.Use)
         {
             // For use references: >0 use identifier
-            if(tokens.Count > 2) entry.UseTarget = tokens[2];
+            // A leading '^' (or '\^', if the tokenizer preserved the backslash escape)
+            // means the named subroutine - and everything it in turn uses/indirects
+            // into - is evaluated with big/little-endian numeric types swapped.
+            if(tokens.Count > 2)
+            {
+                string target = tokens[2];
+
+                if(target.StartsWith("\\^", StringComparison.Ordinal))
+                {
+                    entry.UseFlipEndian = true;
+                    target              = target[2..];
+                }
+                else if(target.StartsWith('^'))
+                {
+                    entry.UseFlipEndian = true;
+                    target              = target[1..];
+                }
+
+                entry.UseTarget = target;
+            }
 
             return entry;
         }
 
         if(entry.Type.Kind == MagicTypeKind.Clear || entry.Type.Kind == MagicTypeKind.Default)
         {
-            // clear and default can have optional message
-            if(tokens.Count > 2) entry.MessageTemplate = tokens[2];
+            // clear and default always have operator "x" (tokens[2]); any remaining
+            // tokens form the optional message, same as the general case below.
+            if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
             entry.Operator = MagicOperator.Always;
 
             return entry;
@@ -235,10 +255,17 @@ internal static class MagicFileParser
             adjustment = ParseNumeric(adjStr);
         }
 
+        // Lowercase letters = little-endian, uppercase = big-endian, m/M = middle-endian (PDP-11)
+        MagicEndian endian = char.ToLower(sizeChar) == 'm'
+                                 ? MagicEndian.Me
+                                 : char.IsUpper(sizeChar)
+                                     ? MagicEndian.Big
+                                     : MagicEndian.Little;
+
         return new MagicOffset(MagicOffsetKind.Indirect, baseOffset)
         {
             IndirectSizeChar   = char.ToLower(sizeChar),
-            IndirectEndian     = MagicEndian.Native,
+            IndirectEndian     = endian,
             IndirectAdjustment = adjustment
         };
     }
@@ -290,13 +317,26 @@ internal static class MagicFileParser
                              flags.StringFlags,
                              flags.SearchRange,
                              flags.PstringLengthKind,
-                             flags.RegexFlags);
+                             flags.RegexFlags,
+                             flags.NumericDivisor,
+                             flags.NumericModulo);
     }
 
     private static (MagicTypeKind, TypeParseFlags) ParseTypeKindAndFlags(string typeStr)
     {
         // Handle types with flags: string/c, search/1024, pstring/H, regex/c, string16/...
-        var    flags    = new TypeParseFlags();
+        var   flags  = new TypeParseFlags();
+        long? modulo = null;
+
+        // Numeric modulo suffix: TYPE%N (e.g. ubyte%10)
+        int pctIdx = typeStr.IndexOf('%');
+
+        if(pctIdx > 0 && long.TryParse(typeStr[(pctIdx + 1)..], out long modVal))
+        {
+            modulo  = modVal;
+            typeStr = typeStr[..pctIdx];
+        }
+
         int    slashIdx = typeStr.IndexOf('/');
         string baseType;
         var    flagsStr = "";
@@ -337,8 +377,42 @@ internal static class MagicFileParser
                                  _            => MagicTypeKind.Unknown
                              };
 
+        bool isNumeric = kind is MagicTypeKind.Byte
+                              or MagicTypeKind.Short
+                              or MagicTypeKind.Long
+                              or MagicTypeKind.Quad
+                              or MagicTypeKind.Date
+                              or MagicTypeKind.LDate
+                              or MagicTypeKind.QDate
+                              or MagicTypeKind.QLDate
+                              or MagicTypeKind.QWDate
+                              or MagicTypeKind.MsDosDate
+                              or MagicTypeKind.MsDosTime
+                              or MagicTypeKind.Float
+                              or MagicTypeKind.Double;
+
         // Parse flags if present
-        if(!string.IsNullOrEmpty(flagsStr)) flags = ParseTypeFlags(kind, flagsStr);
+        if(!string.IsNullOrEmpty(flagsStr))
+        {
+            // Numeric divisor suffix: TYPE/N (e.g. ubyte/10)
+            if(isNumeric && long.TryParse(flagsStr, out long divVal))
+            {
+                flags = flags with
+                {
+                    NumericDivisor = divVal
+                };
+            }
+            else
+                flags = ParseTypeFlags(kind, flagsStr);
+        }
+
+        if(modulo.HasValue)
+        {
+            flags = flags with
+            {
+                NumericModulo = modulo
+            };
+        }
 
         return (kind, flags);
     }
@@ -440,26 +514,37 @@ internal static class MagicFileParser
             return;
         }
 
-        // Parse operator at start
+        // Parse operator at start (if present)
         char   op       = opAndValue[0];
-        string valueStr = opAndValue[1..];
+        string valueStr = opAndValue;
 
-        entry.Operator = op switch
-                         {
-                             '=' => MagicOperator.Equal,
-                             '!' => MagicOperator.NotEqual,
-                             '<' => MagicOperator.Less,
-                             '>' => MagicOperator.Greater,
-                             '&' => MagicOperator.AndAllBits,
-                             '^' => MagicOperator.XorAnyBits,
-                             'x' => MagicOperator.Always,
-                             _   => MagicOperator.Equal
-                         };
+        // Check if first character is an operator.
+        // Note: 'x' is intentionally NOT treated as an operator prefix here - the
+        // standalone "x" (always-match) token is already handled above. A value that
+        // merely starts with the letter 'x' (e.g. "xMovieSetter") is a literal string.
+        if(op == '=' || op == '!' || op == '<' || op == '>' || op == '&' || op == '^')
+        {
+            valueStr = opAndValue[1..];
 
-        if(entry.Operator == MagicOperator.Always)
-            entry.OperatorRawValue = null;
-        else
+            entry.Operator = op switch
+                             {
+                                 '=' => MagicOperator.Equal,
+                                 '!' => MagicOperator.NotEqual,
+                                 '<' => MagicOperator.Less,
+                                 '>' => MagicOperator.Greater,
+                                 '&' => MagicOperator.AndAllBits,
+                                 '^' => MagicOperator.XorAnyBits,
+                                 _   => MagicOperator.Equal
+                             };
+
             entry.OperatorRawValue = valueStr;
+        }
+        else
+        {
+            // No explicit operator, entire opAndValue is the value
+            entry.Operator = MagicOperator.Equal;
+            valueStr       = opAndValue;
+        }
 
         // Parse the value based on type
         ParseComparisonValue(entry, valueStr);
@@ -473,9 +558,17 @@ internal static class MagicFileParser
             {
                 case MagicTypeKind.String:
                 case MagicTypeKind.Search:
-                case MagicTypeKind.PString:
                 case MagicTypeKind.String16:
                     entry.ComparisonBytes = DecodeStringLiteral(valueStr);
+
+                    break;
+
+                case MagicTypeKind.PString:
+                    entry.ComparisonBytes = DecodeStringLiteral(valueStr);
+
+                    // Relational operators on pstring compare the length-prefix value numerically.
+                    if(entry.Operator is MagicOperator.Greater or MagicOperator.Less)
+                        entry.ComparisonNumeric = ParseNumeric(valueStr);
 
                     break;
 
@@ -506,7 +599,28 @@ internal static class MagicFileParser
                 case MagicTypeKind.QWDate:
                 case MagicTypeKind.MsDosDate:
                 case MagicTypeKind.MsDosTime:
-                    if(long.TryParse(valueStr, out long numValue)) entry.ComparisonNumeric = numValue;
+                    long numericValue = ParseNumeric(valueStr);
+
+                    // Match libmagic's file_signextend: for signed types, the parsed literal
+                    // is sign-extended to the type's width so it compares equal to a
+                    // sign-extended file value (e.g. "byte 0xcf" must equal a file byte
+                    // 0xCF read as the signed value -49).
+                    if(!entry.Type.Unsigned)
+                    {
+                        numericValue = entry.Type.Kind switch
+                                       {
+                                           MagicTypeKind.Byte  => (sbyte)numericValue,
+                                           MagicTypeKind.Short => (short)numericValue,
+                                           MagicTypeKind.Long
+                                            or MagicTypeKind.Date
+                                            or MagicTypeKind.LDate
+                                            or MagicTypeKind.MsDosDate
+                                            or MagicTypeKind.MsDosTime => (int)numericValue,
+                                           _ => numericValue
+                                       };
+                    }
+
+                    entry.ComparisonNumeric = numericValue;
 
                     break;
 
@@ -556,8 +670,8 @@ internal static class MagicFileParser
                         i += 2;
 
                         break;
-                    case '0':
-                        result.Add(0);
+                    case ' ':
+                        result.Add((byte)' ');
                         i += 2;
 
                         break;
@@ -599,7 +713,7 @@ internal static class MagicFileParser
 
                             try
                             {
-                                int octValue = Convert.ToInt32(octStr, 8);
+                                var octValue = Convert.ToInt32(octStr, 8);
 
                                 if(octValue <= 255)
                                 {
@@ -714,6 +828,8 @@ internal static class MagicFileParser
         StringFlags StringFlags       = StringFlags.None,
         int?        SearchRange       = null,
         char        PstringLengthKind = 'b',
-        string?     RegexFlags        = null
+        string?     RegexFlags        = null,
+        long?       NumericDivisor    = null,
+        long?       NumericModulo     = null
     );
 }
