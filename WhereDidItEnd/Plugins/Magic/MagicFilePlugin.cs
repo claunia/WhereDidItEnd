@@ -15,11 +15,33 @@ public class MagicFilePlugin : IPlugin
             // Ensure database is loaded
             MagicDatabase database = await MagicDatabaseService.Instance.GetDatabaseAsync(cancellationToken);
 
-            // Phase 0: Return generic data type
-            // Phase 1+: Run MagicEvaluator against the file bytes
+            // Read file content for analysis
+            byte[] buffer;
 
-            const string description = "data";
-            const string mimeType    = "application/octet-stream";
+            try
+            {
+                using(FileStream fs = File.OpenRead(filePath))
+                {
+                    // Read up to 64KB for initial analysis
+                    var bufferSize = (int)Math.Min(fs.Length, 65536);
+                    buffer = new byte[bufferSize];
+                    int read = await fs.ReadAsync(buffer, cancellationToken);
+                    if(read < bufferSize) Array.Resize(ref buffer, read);
+                }
+            }
+            catch
+            {
+                // Can't read file, return generic fallback
+                return new PluginAnalysisResult(true, null, null, null, "data", "application/octet-stream");
+            }
+
+            // Evaluate against magic database
+            var              evaluator = new MagicEvaluator(database);
+            MagicMatchResult result    = evaluator.Evaluate(buffer, new FileInfo(filePath).Length);
+
+            // Map to plugin result
+            string mimeType    = result.MimeType    ?? "application/octet-stream";
+            string description = result.Description ?? "data";
 
             return new PluginAnalysisResult(true, null, null, null, description, mimeType);
         }

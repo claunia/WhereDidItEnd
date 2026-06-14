@@ -2,7 +2,7 @@ using WhereDidItEnd.Plugins.Magic;
 
 namespace WhereDidItEnd.Plugins;
 
-public static class PluginRegistry
+public static partial class PluginRegistry
 {
     private static readonly List<IPlugin> Plugins = [];
     private static          bool          _initialized;
@@ -22,10 +22,11 @@ public static class PluginRegistry
     {
         RegisterPlugin(new TextFilePlugin());
         RegisterPlugin(new ImagePlugin());
-        RegisterPlugin(new MagicFilePlugin());
 
-        // Additional plugins will be registered here via the source generator
+        RegisterPluginsImpl();
     }
+
+    private static partial void RegisterPluginsImpl();
 
     internal static void RegisterPlugin(IPlugin plugin)
     {
