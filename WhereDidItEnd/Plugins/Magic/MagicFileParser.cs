@@ -144,8 +144,8 @@ internal static class MagicFileParser
             ParseOperatorAndValue(opAndValue, entry);
         }
 
-        // Parse message (everything after operator/value)
-        if(tokens.Count > 3) entry.MessageTemplate = tokens[3];
+        // Parse message (everything after operator/value, join all remaining tokens)
+        if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
 
         return entry;
     }
@@ -597,8 +597,10 @@ internal static class MagicFileParser
                                 j++;
                             }
 
-                            if(int.TryParse(octStr, NumberStyles.Integer, null, out int octValue))
+                            try
                             {
+                                int octValue = Convert.ToInt32(octStr, 8);
+
                                 if(octValue <= 255)
                                 {
                                     result.Add((byte)octValue);
@@ -606,6 +608,10 @@ internal static class MagicFileParser
 
                                     break;
                                 }
+                            }
+                            catch
+                            {
+                                // Fall through to default handling
                             }
                         }
 

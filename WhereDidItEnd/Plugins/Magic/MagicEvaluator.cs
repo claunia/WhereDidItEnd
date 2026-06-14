@@ -436,8 +436,12 @@ public sealed class MagicEvaluator
 
         if(matches || entry.Operator == MagicOperator.Always)
         {
-            string extractedStr = Encoding.Latin1.GetString(fileBytes);
-            state.Description = FormatMessage(entry.MessageTemplate, extractedStr);
+            // Only extract file bytes if the message template needs them (%s)
+            string extractedStr = entry.MessageTemplate?.Contains("%s") == true
+                ? Encoding.Latin1.GetString(fileBytes)
+                : string.Empty;
+
+            state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, extractedStr);
             if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
             if(entry.Extensions != null) state.Extensions = entry.Extensions;
 
@@ -674,18 +678,9 @@ public sealed class MagicEvaluator
 
     private bool TryMatchDer(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
     {
-        // Minimal DER matching - just recognize tag types
-        if(offset >= buffer.Length) return false;
-
-        byte tag = buffer[(int)offset];
-        state.MatchLength = 1;
-
-        // For now, return true for any DER match (simplified)
-        state.Description = FormatMessage(entry.MessageTemplate, "");
-        if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
-        if(entry.Extensions != null) state.Extensions = entry.Extensions;
-
-        return true;
+        // DER matching is not fully implemented - skip for now
+        // A complete implementation would parse ASN.1 BER/DER structures
+        return false;
     }
 
     private bool BytesEqual(byte[] a, byte[] b, StringFlags flags)

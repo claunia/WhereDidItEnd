@@ -3,7 +3,8 @@
     "allow": [
       "Bash(dotnet build *)",
       "mcp__avalonia-docs__search_avalonia_docs",
-      "mcp__avalonia-docs__lookup_avalonia_api"
+      "mcp__avalonia-docs__lookup_avalonia_api",
+      "Bash(dotnet test *)"
     ]
   }
 }
