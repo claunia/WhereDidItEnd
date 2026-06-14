@@ -27,5 +27,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WhereDidItEnd.Database\WhereDidItEnd.Database.csproj"/>
+    <ProjectReference Include="..\WhereDidItEnd.PluginGenerator\WhereDidItEnd.PluginGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false"/>
   </ItemGroup>
 </Project>

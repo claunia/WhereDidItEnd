@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using WhereDidItEnd.Plugins.Magic;
 using WhereDidItEnd.Services;
 using WhereDidItEnd.ViewModels;
 using WhereDidItEnd.Views;
@@ -23,7 +24,14 @@ public class App : Application
                 DataContext = new MainWindowViewModel()
             };
 
-            desktop.Exit += (_, _) => DatabaseService.Instance.Close();
+            desktop.Exit += (_, _) =>
+            {
+                DatabaseService.Instance.Close();
+                MagicDatabaseService.Instance.Dispose();
+            };
+
+            // Fire-and-forget background update check
+            _ = MagicDatabaseService.Instance.StartBackgroundUpdateCheckAsync(CancellationToken.None);
         }
 
         base.OnFrameworkInitializationCompleted();

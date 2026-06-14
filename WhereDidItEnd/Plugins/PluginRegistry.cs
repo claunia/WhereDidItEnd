@@ -1,3 +1,5 @@
+using WhereDidItEnd.Plugins.Magic;
+
 namespace WhereDidItEnd.Plugins;
 
 public static class PluginRegistry
@@ -20,6 +22,7 @@ public static class PluginRegistry
     {
         RegisterPlugin(new TextFilePlugin());
         RegisterPlugin(new ImagePlugin());
+        RegisterPlugin(new MagicFilePlugin());
 
         // Additional plugins will be registered here via the source generator
     }
