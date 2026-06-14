@@ -1056,34 +1056,69 @@ public sealed class MagicEvaluator
             result = NumericFormatRegex.Replace(result,
                                                 match =>
                                                 {
-                                                    string flags    = match.Groups[1].Value;
-                                                    string widthStr = match.Groups[2].Value;
-                                                    char   conv     = match.Groups[4].Value[0];
+                                                    string flags      = match.Groups[1].Value;
+                                                    string widthStr   = match.Groups[2].Value;
+                                                    string precStr    = match.Groups[3].Value;
+                                                    char   conv       = match.Groups[4].Value[0];
+                                                    bool   leftAlign  = flags.Contains('-');
+                                                    bool   showSign   = flags.Contains('+');
+                                                    bool   space      = flags.Contains(' ');
+                                                    bool   zeroPad    = flags.Contains('0') && !leftAlign;
+                                                    bool   alternate  = flags.Contains('#');
+                                                    int    width      = int.TryParse(widthStr, out int w) ? w : 0;
+                                                    int    precision  = int.TryParse(precStr, out int p) ? p : -1;
 
-                                                    string digits = conv switch
-                                                                    {
-                                                                        'x' => ((ulong)longValue).ToString("x"),
-                                                                        'X' => ((ulong)longValue).ToString("X"),
-                                                                        'o' => Convert.ToString(longValue, 8),
-                                                                        'u' => ((ulong)longValue).ToString(),
-                                                                        'c' => ((char)(longValue & 0xFF)).ToString(),
-                                                                        _   => longValue.ToString()
-                                                                    };
+                                                    string formatted = FormatNumericValue(longValue, conv, precision, alternate);
 
-                                                    if(flags.Contains('#'))
+                                                    // Apply sign/space for signed formats
+                                                    if(conv == 'd' || conv == 'i')
                                                     {
-                                                        if((conv == 'x' || conv == 'X') && longValue != 0)
-                                                            digits = (conv == 'x' ? "0x" : "0X") + digits;
-                                                        else if(conv == 'o' && !digits.StartsWith('0'))
-                                                            digits = "0" + digits;
+                                                        if(longValue < 0)
+                                                        {
+                                                            // Already has minus sign
+                                                        }
+                                                        else if(showSign)
+                                                        {
+                                                            formatted = "+" + formatted;
+                                                        }
+                                                        else if(space)
+                                                        {
+                                                            formatted = " " + formatted;
+                                                        }
                                                     }
 
-                                                    if(int.TryParse(widthStr, out int width) && digits.Length < width)
-                                                        digits = flags.Contains('0')
-                                                                     ? digits.PadLeft(width, '0')
-                                                                     : digits.PadLeft(width);
+                                                    // Apply width and padding
+                                                    if(width > formatted.Length)
+                                                    {
+                                                        if(leftAlign)
+                                                        {
+                                                            formatted = formatted.PadRight(width);
+                                                        }
+                                                        else if(zeroPad && (conv == 'd' || conv == 'i' || conv == 'x' || conv == 'X' || conv == 'o' || conv == 'u'))
+                                                        {
+                                                            // Zero-padding: handle sign separately
+                                                            if(formatted.StartsWith('-') || formatted.StartsWith('+') || formatted.StartsWith(' '))
+                                                            {
+                                                                string sign = formatted[0].ToString();
+                                                                formatted = sign + formatted[1..].PadLeft(width - 1, '0');
+                                                            }
+                                                            else if(formatted.StartsWith("0x") || formatted.StartsWith("0X"))
+                                                            {
+                                                                string prefix = formatted[..2];
+                                                                formatted = prefix + formatted[2..].PadLeft(width - 2, '0');
+                                                            }
+                                                            else
+                                                            {
+                                                                formatted = formatted.PadLeft(width, '0');
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            formatted = formatted.PadLeft(width);
+                                                        }
+                                                    }
 
-                                                    return digits;
+                                                    return formatted;
                                                 });
         }
         else if(value is double doubleValue)
@@ -1091,9 +1126,46 @@ public sealed class MagicEvaluator
             result = result.Replace("%d", ((long)doubleValue).ToString());
             result = result.Replace("%f", doubleValue.ToString("F6"));
         }
-        else if(value is string stringValue) result = result.Replace("%s", stringValue);
+        else if(value is string stringValue)
+        {
+            result = result.Replace("%s", stringValue);
+        }
 
         return result;
+    }
+
+    private string FormatNumericValue(long value, char format, int precision, bool alternate)
+    {
+        return format switch
+               {
+                   'd' or 'i' => value.ToString(),
+                   'u' => ((ulong)value).ToString(),
+                   'x' => ((ulong)value).ToString(precision >= 0 ? $"x{precision}" : "x"),
+                   'X' => ((ulong)value).ToString(precision >= 0 ? $"X{precision}" : "X"),
+                   'o' => ConvertToBase(Math.Abs(value), 8, precision),
+                   'c' => ((char)(value & 0xFF)).ToString(),
+                   _ => value.ToString()
+               };
+    }
+
+    private string ConvertToBase(long value, int baseNum, int precision)
+    {
+        if(value == 0) return "0";
+
+        string digits = "0123456789abcdefghijklmnopqrstuvwxyz";
+        var    result = new StringBuilder();
+
+        while(value > 0)
+        {
+            result.Insert(0, digits[(int)(value % baseNum)]);
+            value /= baseNum;
+        }
+
+        string output = result.ToString();
+        if(precision >= 0 && output.Length < precision)
+            output = output.PadLeft(precision, '0');
+
+        return output;
     }
 
     private string JoinMessages(string parent, string child)
