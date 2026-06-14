@@ -427,6 +427,7 @@ public sealed class MagicEvaluator
         byte[] pattern   = entry.ComparisonBytes;
         byte[] fileBytes = buffer[(int)offset..(int)(offset + pattern.Length)];
 
+
         bool matches = BytesEqual(fileBytes, pattern, entry.Type.StringFlags);
         state.MatchLength = pattern.Length;
 
