@@ -171,7 +171,28 @@ internal static class MagicFileParser
         }
 
         // Parse message (everything after operator/value, join all remaining tokens)
-        if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
+        if(tokens.Count > 3)
+        {
+            entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
+
+            // Special handling: if message starts with \b and is a single token, preserve trailing space from original line
+            if(tokens.Count == 4 && tokens[3] == "\\b")
+            {
+                // Find the position of the operator/value token in the line and check for space after \b
+                int tokenPos = line.IndexOf(tokens[2]);
+                if(tokenPos >= 0)
+                {
+                    int afterOpValue = tokenPos + tokens[2].Length;
+                    // Skip whitespace until we find \b
+                    int backslashPos = line.IndexOf("\\b", afterOpValue);
+                    if(backslashPos >= 0 && backslashPos + 2 < line.Length && line[backslashPos + 2] == ' ')
+                    {
+                        // There's a space after \b - add it to the message
+                        entry.MessageTemplate = "\\b ";
+                    }
+                }
+            }
+        }
 
         return entry;
     }

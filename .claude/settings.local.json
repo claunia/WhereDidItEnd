@@ -12,7 +12,8 @@
       "Bash(awk *)",
       "Bash(MAGIC_DEBUG=1 dotnet run -- \"/run/media/claunia/CLAUNIA/command.com\")",
       "Bash(python3 compare.py)",
-      "Bash(echo '/run/media/claunia/CLAUNIA/scsi/1394cd.sys')"
+      "Bash(echo '/run/media/claunia/CLAUNIA/scsi/1394cd.sys')",
+      "Bash(echo '/run/media/claunia/CLAUNIA/scsi/amsida.sys')"
     ]
   }
 }
