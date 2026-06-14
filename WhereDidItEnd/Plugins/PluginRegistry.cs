@@ -20,9 +20,6 @@ public static partial class PluginRegistry
 
     private static void InitializePlugins()
     {
-        RegisterPlugin(new TextFilePlugin());
-        RegisterPlugin(new ImagePlugin());
-
         RegisterPluginsImpl();
     }
 
