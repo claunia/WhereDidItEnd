@@ -2,8 +2,54 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="WhereDidItEnd.App"
              xmlns:local="using:WhereDidItEnd"
+             xmlns:conv="using:WhereDidItEnd.Converters"
              RequestedThemeVariant="Default">
     <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Converters -->
+            <conv:ThemeIconConverter x:Key="ThemeIconConverter" />
+            <conv:ExpandIconConverter x:Key="ExpandIconConverter" />
+            <conv:ObjectNullConverter x:Key="ObjectNullConverter" />
+
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- Light Theme -->
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BackgroundColor">#FAFBFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="SurfaceColor">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardColor">#F5F7FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="BorderColor">#E8E9F0</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextPrimary">#1A1A2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextSecondary">#7A7A9A</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentPrimary">#D946A6</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentSecondary">#A855F7</SolidColorBrush>
+                    <SolidColorBrush x:Key="HoverColor">#F0E9FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActiveBg">#F5E6FF</SolidColorBrush>
+                </ResourceDictionary>
+
+                <!-- Dark Theme -->
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BackgroundColor">#0F0F1E</SolidColorBrush>
+                    <SolidColorBrush x:Key="SurfaceColor">#1A1A2E</SolidColorBrush>
+                    <SolidColorBrush x:Key="CardColor">#252540</SolidColorBrush>
+                    <SolidColorBrush x:Key="BorderColor">#3A3A5A</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextPrimary">#F5F5FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextSecondary">#A8A8C5</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentPrimary">#EC4899</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentSecondary">#C084FC</SolidColorBrush>
+                    <SolidColorBrush x:Key="HoverColor">#2D2D4A</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActiveBg">#3D2E5F</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Status Colors (Theme-independent) -->
+            <SolidColorBrush x:Key="SuccessColor">#10B981</SolidColorBrush>
+            <SolidColorBrush x:Key="WarningColor">#F59E0B</SolidColorBrush>
+            <SolidColorBrush x:Key="ErrorColor">#EF4444</SolidColorBrush>
+            <SolidColorBrush x:Key="InfoColor">#3B82F6</SolidColorBrush>
+        </ResourceDictionary>
+    </Application.Resources>
 
     <Application.DataTemplates>
         <local:ViewLocator />
