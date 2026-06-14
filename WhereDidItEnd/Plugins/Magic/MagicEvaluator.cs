@@ -11,9 +11,9 @@ public sealed class MagicEvaluator
 {
     private const int MaxRecursionDepth = 100;
 
-    // Matches printf-style integer conversions, e.g. %d, %02u, %#8.8x, %ld, %lld.
+    // Matches printf-style integer conversions, e.g. %d, %02u, %#8.8x, %ld, %lld, %c.
     private static readonly Regex NumericFormatRegex =
-        new(@"%([-+ 0#]*)(\d*)(?:\.(\d+))?(?:hh|h|ll|l|L|q|j|z|t)?([dioxXu])", RegexOptions.Compiled);
+        new(@"%([-+ 0#]*)(\d*)(?:\.(\d+))?(?:hh|h|ll|l|L|q|j|z|t)?([dioxXuc])", RegexOptions.Compiled);
     private readonly MagicDatabase _database;
 
     public MagicEvaluator(MagicDatabase database) => _database = database;
@@ -1066,6 +1066,7 @@ public sealed class MagicEvaluator
                                                                         'X' => ((ulong)longValue).ToString("X"),
                                                                         'o' => Convert.ToString(longValue, 8),
                                                                         'u' => ((ulong)longValue).ToString(),
+                                                                        'c' => ((char)(longValue & 0xFF)).ToString(),
                                                                         _   => longValue.ToString()
                                                                     };
 
@@ -1084,8 +1085,6 @@ public sealed class MagicEvaluator
 
                                                     return digits;
                                                 });
-
-            if(longValue >= 0 && longValue <= 127) result = result.Replace("%c", ((char)longValue).ToString());
         }
         else if(value is double doubleValue)
         {
