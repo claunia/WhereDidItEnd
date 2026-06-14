@@ -13,14 +13,15 @@
         <vm:ScanDialogViewModel />
     </Design.DataContext>
 
-    <Grid Margin="20"
+    <Grid Margin="12"
           RowDefinitions="*,Auto"
-          ColumnDefinitions="*">
+          ColumnDefinitions="*"
+          RowSpacing="8">
         <!-- Setup Panel -->
         <ScrollViewer Grid.Row="0"
+                      Padding="8"
                       IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}">
-            <StackPanel Spacing="12"
-                        Margin="0,0,0,12">
+            <StackPanel Spacing="8">
                 <TextBlock Text="Folder to scan:"
                            FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimary}" />
@@ -66,9 +67,9 @@
 
         <!-- Progress Panel -->
         <ScrollViewer Grid.Row="0"
+                      Padding="8"
                       IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Scanning}">
-            <StackPanel Spacing="12"
-                        Margin="0,0,0,12">
+            <StackPanel Spacing="8">
                 <TextBlock Text="Overall Progress"
                            FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimary}" />
@@ -109,7 +110,7 @@
 
         <!-- Completed Panel -->
         <StackPanel Grid.Row="0"
-                    Spacing="12"
+                    Spacing="8"
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Completed}">
             <TextBlock Text="{Binding ResultMessage}"
                        TextWrapping="Wrap"
@@ -120,21 +121,18 @@
         <StackPanel Grid.Row="1"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
-                    Spacing="8"
-                    Margin="0,20,0,0">
+                    Spacing="8">
             <Button Content="Start Scan"
                     Command="{Binding StartScanCommand}"
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}"
                     Background="{DynamicResource AccentPrimary}"
                     Foreground="White"
-                    Padding="16,8"
                     CornerRadius="6" />
             <Button Content="Cancel"
                     Command="{Binding CancelCommand}"
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}"
                     Background="Transparent"
                     Foreground="{DynamicResource TextPrimary}"
-                    Padding="16,8"
                     CornerRadius="6"
                     BorderThickness="1"
                     BorderBrush="{DynamicResource BorderColor}" />
@@ -143,7 +141,6 @@
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Scanning}"
                     Background="Transparent"
                     Foreground="{DynamicResource TextPrimary}"
-                    Padding="16,8"
                     CornerRadius="6"
                     BorderThickness="1"
                     BorderBrush="{DynamicResource BorderColor}" />
@@ -152,7 +149,6 @@
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Completed}"
                     Background="{DynamicResource AccentPrimary}"
                     Foreground="White"
-                    Padding="16,8"
                     CornerRadius="6" />
         </StackPanel>
     </Grid>

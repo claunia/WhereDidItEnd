@@ -3,7 +3,7 @@ using WhereDidItEnd.ViewModels;
 
 namespace WhereDidItEnd.Views;
 
-public class ScanDialog : Window
+public partial class ScanDialog : Window
 {
     public ScanDialog()
     {

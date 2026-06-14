@@ -34,11 +34,25 @@
                     <TextBlock Text="📁"
                                FontSize="20"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="WhereDidItEnd"
+                    <TextBlock Text="Where Did It End ?"
                                FontSize="16"
                                FontWeight="Bold"
                                Foreground="{DynamicResource TextPrimary}"
                                VerticalAlignment="Center" />
+                    <Button Command="{Binding ScanFolderCommand}"
+                            IsVisible="{Binding IsDatabaseOpen}"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimary}"
+                            ToolTip.Tip="Scan a folder">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6">
+                            <PathIcon Data="{StaticResource ScanIconGeometry}"
+                                      Width="16"
+                                      Height="16"
+                                      Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Scan" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <!-- Center: Menu Items -->
@@ -59,20 +73,6 @@
                                       IsEnabled="{Binding IsDatabaseOpen}" />
                         </MenuItem>
                     </Menu>
-                    <Button Command="{Binding ScanFolderCommand}"
-                            IsEnabled="{Binding IsDatabaseOpen}"
-                            Background="Transparent"
-                            Foreground="{DynamicResource TextPrimary}"
-                            ToolTip.Tip="Scan a folder">
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="6">
-                            <PathIcon Data="{StaticResource ScanIconGeometry}"
-                                      Width="16"
-                                      Height="16"
-                                      Foreground="{DynamicResource TextPrimary}" />
-                            <TextBlock Text="Scan" />
-                        </StackPanel>
-                    </Button>
                     <Button Content="Settings"
                             Background="Transparent"
                             Foreground="{DynamicResource TextPrimary}" />
@@ -92,7 +92,9 @@
                             BorderBrush="{DynamicResource BorderColor}"
                             CornerRadius="8">
                         <TextBlock Text="🔍"
-                                   FontSize="16" />
+                                   FontSize="16"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center" />
                     </Button>
                     <Button Width="40"
                             Height="40"
@@ -102,7 +104,9 @@
                             CornerRadius="8"
                             Command="{Binding ToggleDarkModeCommand}">
                         <TextBlock Text="{Binding IsDarkMode, Converter={StaticResource ThemeIconConverter}}"
-                                   FontSize="16" />
+                                   FontSize="16"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -147,24 +151,29 @@
                             <TreeView.ItemTemplate>
                                 <TreeDataTemplate x:DataType="models:VolumeTreeNode"
                                                   ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="8"
-                                                Height="32">
-                                        <Path
-                                            Data="{Binding IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
-                                            Width="14"
-                                            Height="14"
-                                            Fill="{DynamicResource TextSecondary}" />
+                                    <Grid ColumnDefinitions="Auto, *"
+                                          ColumnSpacing="12"
+                                          Height="32">
+                                        <Path Grid.Column="0"
+                                              Data="{Binding IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
+                                              Width="16"
+                                              Height="16"
+                                              Fill="{DynamicResource TextSecondary}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Top" />
                                         <StackPanel Orientation="Vertical"
+                                                    Grid.Column="1"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"
                                                     Spacing="2">
                                             <TextBlock Text="{Binding Name}"
                                                        FontSize="12"
                                                        Foreground="{DynamicResource TextPrimary}" />
                                             <TextBlock Text="{Binding Size}"
-                                                       FontSize="10"
+                                                       FontSize="8"
                                                        Foreground="{DynamicResource TextSecondary}" />
                                         </StackPanel>
-                                    </StackPanel>
+                                    </Grid>
                                 </TreeDataTemplate>
                             </TreeView.ItemTemplate>
                         </TreeView>
@@ -208,9 +217,6 @@
                                                 FontSize="13">
                                             <TextBlock Text="{Binding Name}" />
                                         </Button>
-                                        <TextBlock Text="/"
-                                                   Foreground="{DynamicResource TextSecondary}"
-                                                   FontSize="13" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -226,6 +232,8 @@
                                     BorderThickness="1"
                                     BorderBrush="{DynamicResource AccentPrimary}"
                                     CornerRadius="6"
+                                    VerticalContentAlignment="Center"
+                                    HorizontalContentAlignment="Center"
                                     Content="⊞" />
                             <Button Width="36"
                                     Height="36"
@@ -233,6 +241,8 @@
                                     BorderThickness="1"
                                     BorderBrush="{DynamicResource BorderColor}"
                                     CornerRadius="6"
+                                    VerticalContentAlignment="Center"
+                                    HorizontalContentAlignment="Center"
                                     Content="≡" />
                         </StackPanel>
                     </Grid>
@@ -276,11 +286,16 @@
                                                     IsVisible="{Binding ThumbnailBytes, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}"
                                                     Stretch="UniformToFill"
                                                     Width="80"
-                                                    Height="80" />
+                                                    Height="80"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Center" />
                                                 <Path
                                                     Data="{Binding IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
-                                                    Width="32"
-                                                    Height="32"
+                                                    Width="80"
+                                                    Height="80"
+                                                    Stretch="Uniform"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Center"
                                                     IsVisible="{Binding ThumbnailBytes, Converter={StaticResource ObjectNullConverter}}"
                                                     Fill="{DynamicResource TextSecondary}" />
                                             </Panel>
@@ -424,27 +439,6 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                TextWrapping="Wrap" />
                                 </Grid>
-                            </StackPanel>
-
-                            <!-- Actions -->
-                            <StackPanel Spacing="8">
-                                <Button Content="Open"
-                                        Background="{DynamicResource AccentPrimary}"
-                                        Foreground="White"
-                                        Padding="12,8"
-                                        CornerRadius="6"
-                                        HorizontalAlignment="Stretch"
-                                        FontSize="12"
-                                        FontWeight="Bold" />
-                                <Button Content="Properties"
-                                        Background="Transparent"
-                                        Foreground="{DynamicResource AccentPrimary}"
-                                        Padding="12,8"
-                                        CornerRadius="6"
-                                        HorizontalAlignment="Stretch"
-                                        FontSize="12"
-                                        BorderThickness="1"
-                                        BorderBrush="{DynamicResource AccentPrimary}" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

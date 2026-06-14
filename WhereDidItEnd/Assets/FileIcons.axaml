@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Volume icon (hard drive) -->
+    <StreamGeometry x:Key="VolumeIconGeometry">M2,8C2,6.9,2.9,6,4,6H20C21.1,6,22,6.9,22,8V16C22,17.1,21.1,18,20,18H4C2.9,18,2,17.1,2,16V8M4,10V14H8V10H4M10,10V14H14V10H10M16,10V14H20V10H16</StreamGeometry>
+
+    <!-- Folder icon -->
+    <StreamGeometry x:Key="FolderIconGeometry">M10,4H4C2.9,4,2,4.9,2,6V18C2,19.1,2.9,20,4,20H20C21.1,20,22,19.1,22,18V8C22,6.9,21.1,6,20,6H12L10,4Z</StreamGeometry>
+
+    <!-- Generic file icon -->
+    <StreamGeometry x:Key="GenericFileIconGeometry">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z</StreamGeometry>
+
+    <!-- Image icon (picture frame) -->
+    <StreamGeometry x:Key="ImageIconGeometry">M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z</StreamGeometry>
+
+    <!-- Video icon (play button) -->
+    <StreamGeometry x:Key="VideoIconGeometry">M8,5v14l11,-7z</StreamGeometry>
+
+    <!-- Audio icon (speaker) -->
+    <StreamGeometry x:Key="AudioIconGeometry">M3,9v6h4l5,5V4L7,9H3zm13.5,3c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z</StreamGeometry>
+
+    <!-- Document icon (text lines) -->
+    <StreamGeometry x:Key="DocumentIconGeometry">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20M8,15.5H16V17H8V15.5M8,12H16V13.5H8V12M8,8.5H13V10H8V8.5Z</StreamGeometry>
+
+    <!-- PDF icon -->
+    <StreamGeometry x:Key="PdfIconGeometry">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20M7,11H9V13H7V11M11,11H15V13H11V11M7,15H11V17H7V15M13,15H15V17H13V15Z</StreamGeometry>
+
+    <!-- Spreadsheet icon (grid) -->
+    <StreamGeometry x:Key="SpreadsheetIconGeometry">M3,5A2,2 0 0,0 1,7V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19V7A2,2 0 0,0 21,5H3M3,7H9V11H3V7M11,7H17V11H11V7M19,7H21V11H19V7M3,13H9V17H3V13M11,13H17V17H11V13M19,13H21V17H19V13M3,19H9V21H3V19M11,19H17V21H11V19M19,19H21V21H19V19Z</StreamGeometry>
+
+    <!-- Archive icon (zip/compressed) -->
+    <StreamGeometry x:Key="ArchiveIconGeometry">M20.54,5.23C20.28,5.09 20,5 19.77,5H4.23C4,5 3.72,5.09 3.46,5.23L12,13.72L20.54,5.23M20,6.46V19C20,19.55 19.55,20 19,20H5C4.45,20 4,19.55 4,19V6.46L11.07,11.81C11.56,12.15 12.44,12.15 12.93,11.81L20,6.46Z</StreamGeometry>
+
+    <!-- Code icon (angle brackets) -->
+    <StreamGeometry x:Key="CodeIconGeometry">M9.4,16.6L4.8,12l4.6,-4.6L8.6,6l-6,6l6,6L9.4,16.6zM14.6,16.6l6,-6l-6,-6l-1.4,1.4l4.6,4.6l-4.6,4.6L14.6,16.6z</StreamGeometry>
+
+    <!-- Text icon (document) -->
+    <StreamGeometry x:Key="TextIconGeometry">M6,2C4.9,2 4,2.9 4,4V20C4,21.1 4.9,22 6,22H18C19.1,22 20,21.1 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12H16V14H8V12M8,16H16V18H8V16Z</StreamGeometry>
+
+    <!-- Executable icon (gear/cog) -->
+    <StreamGeometry x:Key="ExecutableIconGeometry">M19.14,12.94C19.18,12.64 19.2,12.33 19.2,12C19.2,11.67 19.18,11.36 19.14,11.06L21.1,9.41C21.3,9.23 21.34,8.91 21.2,8.67L19.36,5.55C19.22,5.31 18.95,5.25 18.73,5.35L16.38,6.35C15.88,5.91 15.3,5.55 14.65,5.33L14.23,2.97C14.2,2.73 14,2.55 13.76,2.55H10.24C10,2.55 9.81,2.73 9.77,2.97L9.35,5.33C8.7,5.55 8.12,5.91 7.63,6.35L5.27,5.35C5.05,5.25 4.78,5.31 4.64,5.55L2.8,8.67C2.66,8.91 2.7,9.23 2.9,9.41L4.86,11.06C4.82,11.36 4.8,11.67 4.8,12C4.8,12.33 4.82,12.64 4.86,12.94L2.9,14.59C2.7,14.77 2.66,15.09 2.8,15.33L4.64,18.45C4.78,18.69 5.05,18.75 5.27,18.65L7.63,17.65C8.12,18.09 8.7,18.45 9.35,18.67L9.77,21.03C9.81,21.27 10,21.45 10.24,21.45H13.76C14,21.45 14.2,21.27 14.23,21.03L14.65,18.67C15.3,18.45 15.88,18.09 16.38,17.65L18.73,18.65C18.95,18.75 19.22,18.69 19.36,18.45L21.2,15.33C21.34,15.09 21.3,14.77 21.1,14.59L19.14,12.94M12,15.5C10.57,15.5 9.4,14.43 9.4,13C9.4,11.57 10.57,10.5 12,10.5C13.43,10.5 14.6,11.57 14.6,13C14.6,14.43 13.43,15.5 12,15.5Z</StreamGeometry>
+</ResourceDictionary>
