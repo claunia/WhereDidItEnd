@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "WhereDidItEnd",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/WhereDidItEnd/bin/Debug/net8.0/WhereDidItEnd.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/WhereDidItEnd",
+            "stopAtEntry": false,
+            "console": "internalConsole",
+            "preLaunchTask": "build",
+            "presentation": {
+                "order": 1
+            }
+        }
+    ]
+}
