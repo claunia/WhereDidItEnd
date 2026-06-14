@@ -14,6 +14,10 @@ public sealed class MagicEvaluator
     // Matches printf-style integer conversions, e.g. %d, %02u, %#8.8x, %ld, %lld, %c.
     private static readonly Regex NumericFormatRegex =
         new(@"%([-+ 0#]*)(\d*)(?:\.(\d+))?(?:hh|h|ll|l|L|q|j|z|t)?([dioxXuc])", RegexOptions.Compiled);
+
+    // Matches printf-style string conversions, e.g. %s, %-10s, %.5s, %-10.5s
+    private static readonly Regex StringFormatRegex =
+        new(@"%(?:[-+ 0#]*)(\d*)(?:\.(\d+))?(?:hh|h|ll|l|L|q|j|z|t)?s", RegexOptions.Compiled);
     private readonly MagicDatabase _database;
 
     public MagicEvaluator(MagicDatabase database) => _database = database;
@@ -1127,7 +1131,32 @@ public sealed class MagicEvaluator
         }
         else if(value is string stringValue)
         {
-            result = result.Replace("%s", stringValue);
+            // Use regex to handle %s with width/precision like %-10.5s
+            result = StringFormatRegex.Replace(result,
+                                               match =>
+                                               {
+                                                   string widthStr = match.Groups[1].Value;
+                                                   string precStr  = match.Groups[2].Value;
+
+                                                   int width     = int.TryParse(widthStr, out int w) ? w : 0;
+                                                   int precision = int.TryParse(precStr, out int p) ? p : -1;
+
+                                                   string formatted = stringValue;
+
+                                                   // Apply precision (max length)
+                                                   if(precision >= 0 && formatted.Length > precision)
+                                                   {
+                                                       formatted = formatted[..precision];
+                                                   }
+
+                                                   // Apply width padding (simplified: just left-align for now)
+                                                   if(width > formatted.Length)
+                                                   {
+                                                       formatted = formatted.PadRight(width);
+                                                   }
+
+                                                   return formatted;
+                                               });
         }
 
         return result;
