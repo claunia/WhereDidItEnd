@@ -4,7 +4,14 @@
       "Bash(dotnet build *)",
       "mcp__avalonia-docs__search_avalonia_docs",
       "mcp__avalonia-docs__lookup_avalonia_api",
-      "Bash(dotnet test *)"
+      "Bash(dotnet test *)",
+      "Bash(rm -rf ~/.config/WhereDidItEnd/Magic ~/.local/share/WhereDidItEnd/Magic)",
+      "Bash(dotnet run *)",
+      "Read(//home/claunia/.claude/jobs/4e3a59a2/tmp/**)",
+      "Bash(file -f all_files.txt)",
+      "Bash(awk *)",
+      "Bash(MAGIC_DEBUG=1 dotnet run -- \"/run/media/claunia/CLAUNIA/command.com\")",
+      "Bash(python3 compare.py)"
     ]
   }
 }

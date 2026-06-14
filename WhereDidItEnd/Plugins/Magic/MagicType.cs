@@ -68,7 +68,8 @@ public sealed record MagicType
     char          PstringLengthKind = 'b', // b (1-byte), H (2-byte), L (4-byte), J (4-byte jump)
     string?       RegexFlags = null,
     long?         NumericDivisor = null, // numeric type suffix /N: value is divided by N before comparison/formatting
-    long?         NumericModulo = null // numeric type suffix %N: value modulo N before comparison/formatting
+    long?         NumericModulo = null, // numeric type suffix %N: value modulo N before comparison/formatting
+    long          TypeAdjustment = 0 // Type-level offset adjustment (e.g. byte+2 means +2 to the base offset)
 ) // Raw flags string from /flags suffix
 {
     /// <summary>

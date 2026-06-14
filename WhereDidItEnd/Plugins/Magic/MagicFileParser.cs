@@ -319,14 +319,16 @@ internal static class MagicFileParser
                              flags.PstringLengthKind,
                              flags.RegexFlags,
                              flags.NumericDivisor,
-                             flags.NumericModulo);
+                             flags.NumericModulo,
+                             flags.TypeAdjustment);
     }
 
     private static (MagicTypeKind, TypeParseFlags) ParseTypeKindAndFlags(string typeStr)
     {
         // Handle types with flags: string/c, search/1024, pstring/H, regex/c, string16/...
-        var   flags  = new TypeParseFlags();
-        long? modulo = null;
+        var   flags     = new TypeParseFlags();
+        long? modulo    = null;
+        long  adjustment = 0;
 
         // Numeric modulo suffix: TYPE%N (e.g. ubyte%10)
         int pctIdx = typeStr.IndexOf('%');
@@ -335,6 +337,25 @@ internal static class MagicFileParser
         {
             modulo  = modVal;
             typeStr = typeStr[..pctIdx];
+        }
+
+        // Type-level offset adjustment: TYPE+N or TYPE-N (e.g. byte+2)
+        // Look for + or - that's not at the start (to distinguish from negative numbers)
+        int plusIdx  = typeStr.LastIndexOf('+');
+        int minusIdx = typeStr.LastIndexOf('-');
+        int adjIdx   = -1;
+
+        if(plusIdx > 0 && long.TryParse(typeStr[(plusIdx + 1)..], out long adjVal))
+        {
+            adjustment = adjVal;
+            typeStr    = typeStr[..plusIdx];
+            adjIdx     = plusIdx;
+        }
+        else if(minusIdx > 0 && long.TryParse(typeStr[(minusIdx + 1)..], out long negAdjVal))
+        {
+            adjustment = -negAdjVal;
+            typeStr    = typeStr[..minusIdx];
+            adjIdx     = minusIdx;
         }
 
         int    slashIdx = typeStr.IndexOf('/');
@@ -413,6 +434,11 @@ internal static class MagicFileParser
                 NumericModulo = modulo
             };
         }
+
+        flags = flags with
+        {
+            TypeAdjustment = adjustment
+        };
 
         return (kind, flags);
     }
@@ -788,14 +814,21 @@ internal static class MagicFileParser
     {
         str = str.Trim();
 
+        // Indirect-offset adjustments are often written with an explicit sign,
+        // e.g. "(0x3c.l+0x02)" or "(0x3c.l-0x02)". Strip the sign here so the
+        // hex/octal/decimal detection below applies to the remaining digits.
+        bool negative = str.StartsWith("-");
+
+        if(negative || str.StartsWith("+")) str = str[1..];
+
+        long value;
+
         if(str.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-            return long.Parse(str[2..], NumberStyles.HexNumber);
+            value = long.Parse(str[2..], NumberStyles.HexNumber);
+        else if(str.StartsWith("0") && str.Length > 1) value = Convert.ToInt64(str, 8); // Octal
+        else value = long.Parse(str);
 
-        if(str.StartsWith("-")) return long.Parse(str);
-
-        if(str.StartsWith("0") && str.Length > 1 && str[1] != 'x') return Convert.ToInt64(str, 8); // Octal
-
-        return long.Parse(str);
+        return negative ? -value : value;
     }
 
     private static ulong ParseUnsignedNumeric(string str)
@@ -830,6 +863,7 @@ internal static class MagicFileParser
         char        PstringLengthKind = 'b',
         string?     RegexFlags        = null,
         long?       NumericDivisor    = null,
-        long?       NumericModulo     = null
+        long?       NumericModulo     = null,
+        long        TypeAdjustment    = 0
     );
 }

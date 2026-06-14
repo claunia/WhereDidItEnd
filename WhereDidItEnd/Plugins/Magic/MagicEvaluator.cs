@@ -39,18 +39,25 @@ public sealed class MagicEvaluator
         }
 
         // A rule chain that produced no printable text isn't a usable identification
-        // (real `file` never prints an empty line), so it loses to any rule that did.
+        // (real `file` never prints an empty line), so it's the same as no match at all.
         var withText = matches.Where(m => !string.IsNullOrEmpty(m.description)).ToList();
 
-        if(withText.Count > 0) matches = withText;
+        if(withText.Count == 0) return MagicMatchResult.NoMatch;
 
-        if(matches.Count == 0) return MagicMatchResult.NoMatch;
+        matches = withText;
 
         // Sort by strength descending, then by order
         (int strength, string description, string? mime, IReadOnlyList<string>? ext) best =
             matches.OrderByDescending(m => m.strength).First();
 
-        return new MagicMatchResult(true, best.description, best.mime, best.ext, best.strength);
+        // A leading \b had no preceding text to suppress the space of (the whole
+        // chain's first printed message started with \b); just drop the marker
+        // and print whatever follows it, e.g. "\b, MZ for MS-DOS" -> ", MZ for MS-DOS".
+        string description = best.description.StartsWith("\\b", StringComparison.Ordinal)
+                                  ? best.description[2..]
+                                  : best.description;
+
+        return new MagicMatchResult(true, description, best.mime, best.ext, best.strength);
     }
 
     private MatchState? EvaluateChain(MagicEntry[] entries,        byte[] buffer, long fileLength, long baseOffset,
@@ -120,8 +127,19 @@ public sealed class MagicEvaluator
                     break;
             }
 
-            // Skip entries with out-of-bounds offsets
-            if(actualOffset < 0 || actualOffset >= fileLength) continue;
+            // A "not equal" comparison against bytes/values that don't exist past EOF
+            // is vacuously true in libmagic - there's nothing there to equal the
+            // pattern, so "not equal" holds. E.g. msdos:97's `(0x3c.l) string !PE\0\0`
+            // matches plain MS-DOS .COM/.EXE files whose e_lfanew points past EOF.
+            bool outOfBounds = actualOffset < 0 || actualOffset >= fileLength;
+
+            bool vacuousNotEqual = outOfBounds && entry.Operator == MagicOperator.NotEqual &&
+                                   entry.Type.Kind is not (MagicTypeKind.Use or MagicTypeKind.Indirect
+                                                         or MagicTypeKind.Default or MagicTypeKind.Clear
+                                                         or MagicTypeKind.Unknown);
+
+            // Skip entries with out-of-bounds offsets (other than the vacuous-NotEqual case above)
+            if(outOfBounds && !vacuousNotEqual) continue;
 
             // Try to match this entry
             var state = new MatchState
@@ -131,6 +149,16 @@ public sealed class MagicEvaluator
 
             var matched = false;
 
+            if(vacuousNotEqual)
+            {
+                state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, string.Empty);
+                if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+                if(entry.Extensions != null) state.Extensions = entry.Extensions;
+                state.MatchOffset = actualOffset;
+                state.MatchLength = 0;
+                matched           = true;
+            }
+            else
             switch(entry.Type.Kind)
             {
                 case MagicTypeKind.Use:
@@ -203,8 +231,10 @@ public sealed class MagicEvaluator
                     break;
 
                 case MagicTypeKind.Default:
-                    // Default matches unconditionally
-                    matched = true;
+                    // Default matches unconditionally and prints its own message, e.g.
+                    // `>0 default x \b, MZ for MS-DOS`.
+                    matched           = true;
+                    state.Description = FormatMessage(entry.MessageTemplate, null);
 
                     break;
 
@@ -459,6 +489,9 @@ public sealed class MagicEvaluator
         if(entry.Type.NumericDivisor is long divisor && divisor != 0) value /= divisor;
         if(entry.Type.NumericModulo is long modulo   && modulo  != 0) value %= modulo;
 
+        // Apply type-level value adjustment (e.g. byte+2 means add 2 to the value, used for offsets/addresses)
+        value += entry.Type.TypeAdjustment;
+
         state.MatchLength = sizeBytes;
 
         // Compare
@@ -617,7 +650,23 @@ public sealed class MagicEvaluator
             if(!relMatches) return false;
 
             state.MatchLength = compareLength;
-            state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, string.Empty);
+
+            // For relational operators on strings with %s in the message, extract the null-terminated string
+            string relationalExtractedStr = string.Empty;
+
+            if(entry.MessageTemplate?.Contains("%s") == true)
+            {
+                // Read until null terminator or end of buffer
+                var nullIdx = Array.IndexOf(buffer, (byte)0, (int)offset);
+
+                if(nullIdx < 0) nullIdx = buffer.Length;
+
+                var strLength = nullIdx - (int)offset;
+
+                if(strLength > 0) relationalExtractedStr = Encoding.Latin1.GetString(buffer, (int)offset, strLength);
+            }
+
+            state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, relationalExtractedStr);
             if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
             if(entry.Extensions != null) state.Extensions = entry.Extensions;
 
@@ -631,25 +680,29 @@ public sealed class MagicEvaluator
         bool matches = BytesEqual(fileBytes, pattern, entry.Type.StringFlags);
         state.MatchLength = pattern.Length;
 
-        if(entry.Operator == MagicOperator.Equal && !matches) return false;
+        // The "x" (Always) operator always succeeds; "=" succeeds when the bytes
+        // match the pattern; "!" succeeds when they DON'T (this is the inverse of
+        // "=", not an additional condition on top of it).
+        bool ruleSatisfied = entry.Operator switch
+                              {
+                                  MagicOperator.Equal    => matches,
+                                  MagicOperator.NotEqual => !matches,
+                                  MagicOperator.Always   => true,
+                                  _                      => matches
+                              };
 
-        if(entry.Operator == MagicOperator.NotEqual && matches) return false;
+        if(!ruleSatisfied) return false;
 
-        if(matches || entry.Operator == MagicOperator.Always)
-        {
-            // Only extract file bytes if the message template needs them (%s)
-            string extractedStr = entry.MessageTemplate?.Contains("%s") == true
-                                      ? Encoding.Latin1.GetString(fileBytes)
-                                      : string.Empty;
+        // Only extract file bytes if the message template needs them (%s)
+        string extractedStr = entry.MessageTemplate?.Contains("%s") == true
+                                  ? Encoding.Latin1.GetString(fileBytes)
+                                  : string.Empty;
 
-            state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, extractedStr);
-            if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
-            if(entry.Extensions != null) state.Extensions = entry.Extensions;
+        state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, extractedStr);
+        if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+        if(entry.Extensions != null) state.Extensions = entry.Extensions;
 
-            return true;
-        }
-
-        return false;
+        return true;
     }
 
     private bool TryMatchSearch(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)

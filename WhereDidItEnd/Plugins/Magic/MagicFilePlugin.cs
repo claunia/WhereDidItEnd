@@ -39,18 +39,19 @@ public class MagicFilePlugin : IPlugin
             var              evaluator = new MagicEvaluator(database);
             MagicMatchResult result    = evaluator.Evaluate(buffer, new FileInfo(filePath).Length);
 
-            // Map to plugin result
-            string mimeType    = result.MimeType    ?? "application/octet-stream";
-            string description = result.Description ?? "data";
+            // No magic rule produced a real identification: let other plugins
+            // (e.g. TextFilePlugin, ImagePlugin) speak for this file instead of
+            // overwriting their result with a generic "data"/octet-stream fallback.
+            if(!result.Matched || string.IsNullOrEmpty(result.Description)) return null;
 
-            return new PluginAnalysisResult(true, null, null, null, description, mimeType);
+            return new PluginAnalysisResult(true, null, null, null, result.Description, result.MimeType ?? "application/octet-stream");
         }
         catch(Exception ex)
         {
             // Log and return generic fallback — never throw
             FileLogger.Instance.LogException("MagicFilePlugin.AnalyzeAsync", ex);
 
-            return new PluginAnalysisResult(true, null, null, null, "data", "application/octet-stream");
+            return new PluginAnalysisResult(false, null, null, null, null, null);
         }
     }
 }

@@ -35,9 +35,6 @@ public sealed class PluginService
                 if(!string.IsNullOrEmpty(result.Type)) setType(result.Type);
 
                 if(!string.IsNullOrEmpty(result.MimeType)) setMimeType(result.MimeType);
-
-                // Plugin identified the file, no need to check other plugins
-                break;
             }
             catch(Exception ex)
             {
