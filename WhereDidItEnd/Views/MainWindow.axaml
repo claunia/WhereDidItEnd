@@ -10,7 +10,7 @@
         x:DataType="vm:MainWindowViewModel"
         x:Name="MainWindowRoot"
         Icon="/Assets/avalonia-logo.ico"
-        Title="WhereDidItEnd"
+        Title="{Binding WindowTitle}"
         WindowStartupLocation="CenterScreen"
         Width="1400"
         Height="900">
@@ -44,9 +44,20 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             Spacing="24">
-                    <Button Content="File"
-                            Background="Transparent"
-                            Foreground="{DynamicResource TextPrimary}" />
+                    <Menu Background="Transparent">
+                        <MenuItem Header="File"
+                                  Foreground="{DynamicResource TextPrimary}"
+                                  Background="Transparent">
+                            <MenuItem Header="New..."
+                                      Command="{Binding NewDatabaseCommand}" />
+                            <MenuItem Header="Open..."
+                                      Command="{Binding OpenDatabaseCommand}" />
+                            <Separator />
+                            <MenuItem Header="Close"
+                                      Command="{Binding CloseDatabaseCommand}"
+                                      IsEnabled="{Binding IsDatabaseOpen}" />
+                        </MenuItem>
+                    </Menu>
                     <Button Content="Settings"
                             Background="Transparent"
                             Foreground="{DynamicResource TextPrimary}" />

@@ -1,9 +1,13 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WhereDidItEnd.Models;
+using WhereDidItEnd.Services;
 
 namespace WhereDidItEnd.ViewModels;
 
@@ -16,14 +20,21 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool isDarkMode;
     [ObservableProperty]
+    private bool isDatabaseOpen;
+    [ObservableProperty]
     private FileItem? selectedFile;
     [ObservableProperty]
     private MediaVolume? selectedVolume;
     [ObservableProperty]
     private ObservableCollection<MediaVolume> volumes;
+    [ObservableProperty]
+    private string windowTitle = "WhereDidItEnd";
 
     public MainWindowViewModel()
     {
+        DatabaseService.Instance.DatabaseStateChanged += OnDatabaseStateChanged;
+        OnDatabaseStateChanged(null, EventArgs.Empty);
+
         Volumes = new ObservableCollection<MediaVolume>
         {
             new()
@@ -137,10 +148,24 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedFile = CurrentFiles[0];
     }
 
+    private void OnDatabaseStateChanged(object? sender, EventArgs e)
+    {
+        IsDatabaseOpen = DatabaseService.Instance.IsOpen;
+
+        WindowTitle = IsDatabaseOpen
+                          ? $"WhereDidItEnd - {Path.GetFileName(DatabaseService.Instance.FilePath)}"
+                          : "WhereDidItEnd";
+    }
+
     partial void OnIsDarkModeChanged(bool value)
     {
         if(Application.Current is {} app) app.RequestedThemeVariant = value ? ThemeVariant.Dark : ThemeVariant.Light;
     }
+
+    private static TopLevel? GetTopLevel() =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: {} window }
+            ? window
+            : null;
 
     [RelayCommand]
     public void ToggleVolume(MediaVolume volume)
@@ -165,5 +190,130 @@ public partial class MainWindowViewModel : ObservableObject
     public void ToggleDarkMode()
     {
         IsDarkMode = !IsDarkMode;
+    }
+
+    [RelayCommand]
+    public async Task NewDatabaseAsync()
+    {
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel?.StorageProvider is not {} storage) return;
+
+        IStorageFile? file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title             = "Create New WhereDidItEnd Document",
+            DefaultExtension  = "wde",
+            SuggestedFileName = "Untitled",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("WhereDidItEnd Document")
+                {
+                    Patterns = new[]
+                    {
+                        "*.wde"
+                    }
+                }
+            }
+        });
+
+        if(file is null) return;
+
+        string? path = file.TryGetLocalPath();
+
+        if(path is null) return;
+
+        if(File.Exists(path))
+        {
+            bool confirmed =
+                await DialogService.ShowYesNoAsync("Overwrite File?",
+                                                   $"\"{Path.GetFileName(path)}\" already exists. Overwrite it?");
+
+            if(!confirmed) return;
+        }
+
+        try
+        {
+            await DatabaseService.Instance.CreateNewAsync(path);
+        }
+        catch(Exception ex)
+        {
+            await DialogService.ShowErrorAsync("Could Not Create Document", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    public async Task OpenDatabaseAsync()
+    {
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel?.StorageProvider is not {} storage) return;
+
+        IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title         = "Open WhereDidItEnd Document",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("WhereDidItEnd Document")
+                {
+                    Patterns = new[]
+                    {
+                        "*.wde"
+                    }
+                },
+                FilePickerFileTypes.All
+            }
+        });
+
+        IStorageFile? file = files.Count > 0 ? files[0] : null;
+
+        if(file is null) return;
+
+        string? path = file.TryGetLocalPath();
+
+        if(path is null) return;
+
+        DatabaseService.OpenResult result = await DatabaseService.Instance.ValidateAndPrepareOpenAsync(path);
+
+        switch(result)
+        {
+            case DatabaseService.OpenResult.NotSqlite:
+                await DialogService.ShowErrorAsync("Invalid File", "This file is not a valid SQLite database.");
+
+                return;
+
+            case DatabaseService.OpenResult.NotOurDocument:
+                await DialogService.ShowErrorAsync("Not a WhereDidItEnd Document",
+                                                   "This file is not one of our documents.");
+
+                return;
+
+            case DatabaseService.OpenResult.TooNew:
+                await DialogService.ShowErrorAsync("Document Too New",
+                                                   "This document was created by a newer version of WhereDidItEnd and cannot be opened.");
+
+                return;
+
+            case DatabaseService.OpenResult.PendingMigrations:
+                bool upgrade = await DialogService.ShowYesNoAsync("Upgrade Document?",
+                                                                  "This document needs to be updated. Once updated, older versions of " +
+                                                                  "WhereDidItEnd won't be able to open it. Continue?");
+
+                if(!upgrade) return;
+                await DatabaseService.Instance.UpgradeAndOpenAsync(path);
+
+                return;
+
+            case DatabaseService.OpenResult.Success:
+                await DatabaseService.Instance.OpenAsync(path);
+
+                return;
+        }
+    }
+
+    [RelayCommand]
+    public void CloseDatabase()
+    {
+        DatabaseService.Instance.Close();
     }
 }

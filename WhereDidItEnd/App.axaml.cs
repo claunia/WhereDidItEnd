@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using WhereDidItEnd.Services;
 using WhereDidItEnd.ViewModels;
 using WhereDidItEnd.Views;
 
@@ -21,6 +22,8 @@ public class App : Application
             {
                 DataContext = new MainWindowViewModel()
             };
+
+            desktop.Exit += (_, _) => DatabaseService.Instance.Close();
         }
 
         base.OnFrameworkInitializationCompleted();

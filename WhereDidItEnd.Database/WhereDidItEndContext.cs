@@ -6,18 +6,32 @@ namespace WhereDidItEnd.Database;
 
 public class WhereDidItEndContext : DbContext
 {
-    public DbSet<Volume>      Volumes      { get; set; }
-    public DbSet<FileNode>    FileNodes    { get; set; }
-    public DbSet<File>        Files        { get; set; }
-    public DbSet<Tag>         Tags         { get; set; }
-    public DbSet<FileNodeTag> FileNodeTags { get; set; }
+    public WhereDidItEndContext() {}
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-        optionsBuilder.UseSqlite("Data Source=WhereDidItEnd.db");
+    public WhereDidItEndContext(DbContextOptions<WhereDidItEndContext> options) : base(options) {}
+    public DbSet<Volume>       Volumes       { get; set; }
+    public DbSet<FileNode>     FileNodes     { get; set; }
+    public DbSet<File>         Files         { get; set; }
+    public DbSet<Tag>          Tags          { get; set; }
+    public DbSet<FileNodeTag>  FileNodeTags  { get; set; }
+    public DbSet<DocumentInfo> DocumentInfos { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if(!optionsBuilder.IsConfigured) optionsBuilder.UseSqlite("Data Source=WhereDidItEnd.db");
+    }
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<DocumentInfo>()
+                    .HasData(new DocumentInfo
+                     {
+                         Id            = 1,
+                         ApplicationId = "WhereDidItEnd",
+                         CreatedAt     = new DateTime(2026, 6, 6, 0, 0, 0, DateTimeKind.Utc)
+                     });
+
         modelBuilder.Entity<File>().OwnsOne(f => f.EXIF, builder => { builder.ToJson(); });
 
         // Volume → FileNode: cascade delete (unmounting volume deletes all file entries)
