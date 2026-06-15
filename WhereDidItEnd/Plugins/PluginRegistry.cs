@@ -8,6 +8,9 @@ public static partial class PluginRegistry
     // TextFilePlugin's UniqueId (Plugins/TextFilePlugin.cs).
     private static readonly Guid TextFilePluginId = new("550e8400-e29b-41d4-a716-446655440000");
 
+    // ElfPlugin's UniqueId (Plugins/Executables/Elf/ElfPlugin.cs).
+    private static readonly Guid ElfPluginId = new("550e8400-e29b-41d4-a716-446655440010");
+
     private static readonly List<IPlugin> Plugins = [];
     private static          bool          _initialized;
 
@@ -21,10 +24,12 @@ public static partial class PluginRegistry
             // wins" basis. MagicFilePlugin's softmagic-equivalent match is the
             // closest to file(1)'s own output (and already incorporates
             // TextFilePlugin's description for "... text" rules via
-            // DetectTextDescription), so it runs first; the other plugins only
+            // DetectTextDescription), so it runs first; ElfPlugin only matches
+            // ELF files, so it can run second without conflict; other plugins
             // fill in what Magic leaves empty, with TextFilePlugin's generic
             // encoding-based description as the final fallback.
             MoveToFront(MagicFilePluginId);
+            MoveToFront(ElfPluginId);
             MoveToEnd(TextFilePluginId);
 
             _initialized = true;
