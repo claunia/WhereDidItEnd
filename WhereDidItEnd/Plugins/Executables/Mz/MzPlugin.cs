@@ -1,0 +1,96 @@
+//
+// MzPlugin.cs
+//
+// Author:
+//       Natalia Portillo <claunia@claunia.com>
+//
+// Copyright (c) 2017-2018 Copyright © Claunia.com
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+namespace WhereDidItEnd.Plugins.Executables.Mz;
+
+public sealed class MzPlugin : IPlugin
+{
+    public string Name => "MZ Plugin";
+
+    public Guid UniqueId => new("550e8400-e29b-41d4-a716-446655440011");
+
+    public async Task<PluginAnalysisResult?> AnalyzeAsync(string filePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // Quick magic-byte check before parsing
+            var magic = new byte[2];
+
+            using(FileStream fs = File.OpenRead(filePath))
+            {
+                if(fs.Read(magic, 0, 2) != 2) return null;
+            }
+
+            // MZ magic: 'M' (0x4D), 'Z' (0x5A)
+            if(magic[0] != 0x4D || magic[1] != 0x5A) return null;
+
+            MZ? mz = await Task.Run(() =>
+                                    {
+                                        try
+                                        {
+                                            return new MZ(filePath);
+                                        }
+                                        catch
+                                        {
+                                            return null;
+                                        }
+                                    },
+                                    cancellationToken);
+
+            if(mz == null || !mz.Recognized) return null;
+
+            return new PluginAnalysisResult(true, null, null, BuildInformation(mz), BuildType(mz), GetMimeType(mz));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string BuildType(MZ mz)
+    {
+        if(mz.DosExtender != null) return $"{mz.Type}, {mz.DosExtender}";
+
+        return mz.Type;
+    }
+
+    private static string BuildInformation(MZ mz)
+    {
+        var parts = new List<string>();
+
+        if(mz.Architectures.Any()) parts.Add($"Architecture: {string.Join(", ", mz.Architectures)}");
+
+        if(!string.IsNullOrEmpty(mz.RequiredOperatingSystem.Name)) parts.Add($"OS: {mz.RequiredOperatingSystem.Name}");
+
+        if(mz.DosExtender != null) parts.Add($"DOS Extender: {mz.DosExtender}");
+
+        if(!string.IsNullOrEmpty(mz.Information)) parts.Add(mz.Information);
+
+        return string.Join(", ", parts);
+    }
+
+    private static string GetMimeType(MZ mz) => "application/x-dosexec";
+}

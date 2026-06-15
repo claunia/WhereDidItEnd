@@ -11,6 +11,9 @@ public static partial class PluginRegistry
     // ElfPlugin's UniqueId (Plugins/Executables/Elf/ElfPlugin.cs).
     private static readonly Guid ElfPluginId = new("550e8400-e29b-41d4-a716-446655440010");
 
+    // MzPlugin's UniqueId (Plugins/Executables/Mz/MzPlugin.cs).
+    private static readonly Guid MzPluginId = new("550e8400-e29b-41d4-a716-446655440011");
+
     private static readonly List<IPlugin> Plugins = [];
     private static          bool          _initialized;
 
@@ -30,6 +33,7 @@ public static partial class PluginRegistry
             // encoding-based description as the final fallback.
             MoveToFront(MagicFilePluginId);
             MoveToFront(ElfPluginId);
+            MoveToFront(MzPluginId);
             MoveToEnd(TextFilePluginId);
 
             _initialized = true;

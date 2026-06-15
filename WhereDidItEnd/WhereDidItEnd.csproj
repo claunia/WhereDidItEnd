@@ -10,24 +10,25 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Models\"/>
-    <AvaloniaResource Include="Assets\**"/>
+    <Folder Include="Models\" />
+    <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia"/>
-    <PackageReference Include="Avalonia.Desktop"/>
-    <PackageReference Include="Avalonia.Themes.Fluent"/>
-    <PackageReference Include="Avalonia.Fonts.Inter"/>
-    <PackageReference Include="CommunityToolkit.Mvvm"/>
-    <PackageReference Include="MessageBox.Avalonia"/>
-    <PackageReference Include="System.IO.Hashing"/>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design"/>
-    <PackageReference Include="Magick.NET-Q8-AnyCPU"/>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Claunia.Encoding" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="MessageBox.Avalonia" />
+    <PackageReference Include="System.IO.Hashing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\WhereDidItEnd.Database\WhereDidItEnd.Database.csproj"/>
-    <ProjectReference Include="..\WhereDidItEnd.PluginGenerator\WhereDidItEnd.PluginGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false"/>
+    <ProjectReference Include="..\WhereDidItEnd.Database\WhereDidItEnd.Database.csproj" />
+    <ProjectReference Include="..\WhereDidItEnd.PluginGenerator\WhereDidItEnd.PluginGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
