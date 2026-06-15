@@ -668,8 +668,15 @@ public sealed class ScanService
                                                              else
                                                                  file.Information = info;
                                                          },
-                                                         type => file.Type         =   string.IsNullOrWhiteSpace(file.Type) ? type : "",
-                                                         mimeType => file.MimeType = string.IsNullOrWhiteSpace(file.MimeType) ? mimeType : "",
+                                                         type =>
+                                                         {
+                                                             if(string.IsNullOrWhiteSpace(file.Type)) file.Type = type;
+                                                         },
+                                                         mimeType =>
+                                                         {
+                                                             if(string.IsNullOrWhiteSpace(file.MimeType))
+                                                                 file.MimeType = mimeType;
+                                                         },
                                                          ct);
                 }
 

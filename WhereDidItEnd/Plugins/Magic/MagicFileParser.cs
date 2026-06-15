@@ -121,7 +121,8 @@ internal static class MagicFileParser
             entry.Operator = MagicOperator.Always;
 
             // Parse message (everything after identifier)
-            if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
+            if(tokens.Count > 3)
+                entry.MessageTemplate = AppendTrailingWhitespace(line, string.Join(" ", tokens.Skip(3)));
 
             return entry;
         }
@@ -157,7 +158,9 @@ internal static class MagicFileParser
         {
             // clear and default always have operator "x" (tokens[2]); any remaining
             // tokens form the optional message, same as the general case below.
-            if(tokens.Count > 3) entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
+            if(tokens.Count > 3)
+                entry.MessageTemplate = AppendTrailingWhitespace(line, string.Join(" ", tokens.Skip(3)));
+
             entry.Operator = MagicOperator.Always;
 
             return entry;
@@ -171,30 +174,26 @@ internal static class MagicFileParser
         }
 
         // Parse message (everything after operator/value, join all remaining tokens)
-        if(tokens.Count > 3)
-        {
-            entry.MessageTemplate = string.Join(" ", tokens.Skip(3));
-
-            // Special handling: if message starts with \b and is a single token, preserve trailing space from original line
-            if(tokens.Count == 4 && tokens[3] == "\\b")
-            {
-                // Find the position of the operator/value token in the line and check for space after \b
-                int tokenPos = line.IndexOf(tokens[2]);
-                if(tokenPos >= 0)
-                {
-                    int afterOpValue = tokenPos + tokens[2].Length;
-                    // Skip whitespace until we find \b
-                    int backslashPos = line.IndexOf("\\b", afterOpValue);
-                    if(backslashPos >= 0 && backslashPos + 2 < line.Length && line[backslashPos + 2] == ' ')
-                    {
-                        // There's a space after \b - add it to the message
-                        entry.MessageTemplate = "\\b ";
-                    }
-                }
-            }
-        }
+        if(tokens.Count > 3) entry.MessageTemplate = AppendTrailingWhitespace(line, string.Join(" ", tokens.Skip(3)));
 
         return entry;
+    }
+
+    // libmagic's message field runs to the end of the line, including any
+    // trailing whitespace (e.g. "\b with " in msdos's icon-resource rule, used
+    // to produce "with  PNG image data" - the extra space comes from this
+    // trailing space plus the auto-inserted separator before the next message).
+    // The tokenizer drops trailing whitespace since it doesn't form a token, so
+    // re-attach it here from the original line.
+    private static string AppendTrailingWhitespace(string line, string messageTemplate)
+    {
+        int end = line.Length;
+
+        while(end > 0 && (line[end - 1] == ' ' || line[end - 1] == '\t')) end--;
+
+        if(end < line.Length) messageTemplate += line[end..];
+
+        return messageTemplate;
     }
 
     private static List<string> TokenizeLine(string line, int startIdx)
@@ -210,7 +209,15 @@ internal static class MagicFileParser
 
             if(ch == '"')
             {
-                inQuote = !inQuote;
+                // A quote starts a quoted token only when it's the first character
+                // of the token (e.g. message field "DSD %u"); a quote that appears
+                // mid-token (e.g. the value \<?xml\ version=") is just a literal
+                // character. A quote seen while already in a quoted token always
+                // closes it.
+                if(inQuote)
+                    inQuote                          = false;
+                else if(current.Length == 0) inQuote = true;
+
                 current.Append(ch);
                 i++;
 
@@ -256,7 +263,10 @@ internal static class MagicFileParser
             // "&(...)" - an indirect offset whose resolved value is added to where
             // the previous match in this chain finished.
             if(offsetStr.StartsWith("(", StringComparison.Ordinal) && offsetStr.EndsWith(")", StringComparison.Ordinal))
-                return ParseIndirectOffset(offsetStr) with { Kind = MagicOffsetKind.RelativeIndirect };
+                return ParseIndirectOffset(offsetStr) with
+                {
+                    Kind = MagicOffsetKind.RelativeIndirect
+                };
 
             return new MagicOffset(MagicOffsetKind.RelativeToPreviousMatch, ParseNumeric(offsetStr));
         }
@@ -277,15 +287,26 @@ internal static class MagicFileParser
         string   inner = spec[1..^1]; // Remove ( )
         string[] parts = inner.Split('.');
 
-        if(parts.Length < 2) return new MagicOffset(MagicOffsetKind.Absolute, 0);
-
-        string baseOffsetStr        = parts[0];
-        bool   pointerPosRelative   = baseOffsetStr.StartsWith("&", StringComparison.Ordinal);
+        string baseOffsetStr      = parts[0];
+        bool   pointerPosRelative = baseOffsetStr.StartsWith("&", StringComparison.Ordinal);
 
         if(pointerPosRelative) baseOffsetStr = baseOffsetStr[1..];
 
-        long   baseOffset = ParseNumeric(baseOffsetStr);
-        string rest       = parts[1];
+        long baseOffset = ParseNumeric(baseOffsetStr);
+
+        // No ".sizechar" given (e.g. "(&-4)", "(&0)") - libmagic defaults to a
+        // 4-byte little-endian (native) long.
+        if(parts.Length < 2)
+        {
+            return new MagicOffset(MagicOffsetKind.Indirect, baseOffset)
+            {
+                IndirectSizeChar                = 'l',
+                IndirectEndian                  = MagicEndian.Little,
+                IndirectPointerPositionRelative = pointerPosRelative
+            };
+        }
+
+        string rest = parts[1];
 
         char sizeChar   = rest[0];
         var  adjustment = 0L;
@@ -317,9 +338,9 @@ internal static class MagicFileParser
         return new MagicOffset(MagicOffsetKind.Indirect, baseOffset)
         {
             IndirectSizeChar                = char.ToLower(sizeChar),
-            IndirectEndian                   = endian,
-            IndirectAdjustment               = adjustment,
-            IndirectOperator                 = op,
+            IndirectEndian                  = endian,
+            IndirectAdjustment              = adjustment,
+            IndirectOperator                = op,
             IndirectPointerPositionRelative = pointerPosRelative
         };
     }
@@ -380,8 +401,8 @@ internal static class MagicFileParser
     private static (MagicTypeKind, TypeParseFlags) ParseTypeKindAndFlags(string typeStr)
     {
         // Handle types with flags: string/c, search/1024, pstring/H, regex/c, string16/...
-        var   flags     = new TypeParseFlags();
-        long? modulo    = null;
+        var   flags      = new TypeParseFlags();
+        long? modulo     = null;
         long  adjustment = 0;
 
         // Numeric modulo suffix: TYPE%N (e.g. ubyte%10)
@@ -506,6 +527,21 @@ internal static class MagicFileParser
         var         pstringLengthKind = 'b';
         string?     regexFlags        = null;
 
+        // TYPE/N/flags (e.g. "search/0x2b4/sb"): split off the leading numeric
+        // range before processing the remaining flag characters - otherwise the
+        // '/' and trailing flag letters get swallowed into a failed numeric parse
+        // and the flags (case-insensitive, compact-blank, etc.) are silently lost.
+        if(kind is MagicTypeKind.Search or MagicTypeKind.String or MagicTypeKind.String16 or MagicTypeKind.PString)
+        {
+            int rangeSlashIdx = flagsStr.IndexOf('/');
+
+            if(rangeSlashIdx > 0 && TryParseNumeric(flagsStr[..rangeSlashIdx], out long range))
+            {
+                searchRange = (int)range;
+                flagsStr    = flagsStr[(rangeSlashIdx + 1)..];
+            }
+        }
+
         foreach(char flag in flagsStr)
         {
             switch(flag)
@@ -555,11 +591,17 @@ internal static class MagicFileParser
 
                     break;
                 default:
-                    // Could be numeric range for search
-                    if(char.IsDigit(flag) && kind == MagicTypeKind.Search)
+                    // Could be a numeric range: search/N (scan window) or string/N,
+                    // string16/N, pstring/N (str_range - max bytes extracted for %s
+                    // when there's no comparison pattern, e.g. "string/4 x ... %s ...")
+                    if(char.IsDigit(flag) &&
+                       kind is MagicTypeKind.Search
+                            or MagicTypeKind.String
+                            or MagicTypeKind.String16
+                            or MagicTypeKind.PString)
                     {
-                        // Parse numeric range
-                        if(int.TryParse(flagsStr, out int range)) searchRange = range;
+                        // Parse numeric range (decimal, hex "0x..." or octal "0...")
+                        if(TryParseNumeric(flagsStr, out long range)) searchRange = (int)range;
 
                         return new TypeParseFlags(stringFlags, searchRange, pstringLengthKind, regexFlags);
                     }
@@ -658,8 +700,8 @@ internal static class MagicFileParser
                     // Decode C-style escapes (e.g. \^ -> ^, \. -> ., \\ -> \) so the
                     // resulting pattern matches libmagic's regex semantics.
                     byte[] decodedRegexBytes = DecodeStringLiteral(valueStr);
-                    entry.RegexPattern       = Encoding.Latin1.GetString(decodedRegexBytes);
-                    entry.ComparisonBytes    = decodedRegexBytes;
+                    entry.RegexPattern    = Encoding.Latin1.GetString(decodedRegexBytes);
+                    entry.ComparisonBytes = decodedRegexBytes;
 
                     break;
 
@@ -896,7 +938,7 @@ internal static class MagicFileParser
             case "!:strength":
                 if(value.Length > 0)
                 {
-                    char op                                                            = value[0];
+                    char op                                                      = value[0];
                     if(int.TryParse(value[1..], out int operand)) entry.Strength = new MagicStrength(op, operand);
                 }
 
@@ -905,7 +947,7 @@ internal static class MagicFileParser
     }
 
     /// <summary>
-    ///     Like <see cref="ParseNumeric"/> but returns false instead of throwing for
+    ///     Like <see cref="ParseNumeric" /> but returns false instead of throwing for
     ///     non-numeric input (e.g. when probing whether a "TYPE%X"/"TYPE+X" suffix is
     ///     actually a numeric modulo/adjustment). Accepts the same hex/octal/decimal
     ///     forms (e.g. "0x10").
@@ -930,6 +972,11 @@ internal static class MagicFileParser
     {
         str = str.Trim();
 
+        // Indirect-offset adjustments are sometimes wrapped in parentheses, e.g.
+        // "(&0x0f.l+(-4))" has an inner adjustment of "(-4)".
+        if(str.StartsWith("(", StringComparison.Ordinal) && str.EndsWith(")", StringComparison.Ordinal))
+            str = str[1..^1].Trim();
+
         // Indirect-offset adjustments are often written with an explicit sign,
         // e.g. "(0x3c.l+0x02)" or "(0x3c.l-0x02)". Strip the sign here so the
         // hex/octal/decimal detection below applies to the remaining digits.
@@ -941,8 +988,10 @@ internal static class MagicFileParser
 
         if(str.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             value = long.Parse(str[2..], NumberStyles.HexNumber);
-        else if(str.StartsWith("0") && str.Length > 1) value = Convert.ToInt64(str, 8); // Octal
-        else value = long.Parse(str);
+        else if(str.StartsWith("0") && str.Length > 1)
+            value = Convert.ToInt64(str, 8); // Octal
+        else
+            value = long.Parse(str);
 
         return negative ? -value : value;
     }
