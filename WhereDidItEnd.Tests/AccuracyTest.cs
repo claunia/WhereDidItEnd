@@ -7,7 +7,7 @@ namespace WhereDidItEnd.Tests;
 
 public class AccuracyTest
 {
-    [Fact(Skip = "Long-running test, enable manually")]
+    [Fact]
     public async Task MeasureAccuracy()
     {
         var targetDir = "/run/media/claunia/CLAUNIA";
@@ -22,6 +22,7 @@ public class AccuracyTest
         var magicMatches = 0;
         var sw = Stopwatch.StartNew();
 
+        var progressLog = new StringBuilder();
         try
         {
             foreach(var file in Directory.EnumerateFiles(targetDir, "*", SearchOption.AllDirectories))
@@ -29,12 +30,11 @@ public class AccuracyTest
                 try
                 {
                     totalFiles++;
-                    if (totalFiles % 100 == 0)
-                    {
-                        var elapsed = sw.Elapsed;
-                        var rate = totalFiles / elapsed.TotalSeconds;
-                        Console.WriteLine($"Processed {totalFiles} files ({rate:F0} files/sec)...");
-                    }
+                    var fileName = Path.GetFileName(file);
+                    var fileSize = new FileInfo(file).Length;
+
+                    Console.WriteLine($"[{totalFiles}] Testing: {fileName} ({fileSize} bytes)");
+                    progressLog.AppendLine($"[{totalFiles}] {fileName}");
 
                     foreach(var plugin in plugins)
                     {
@@ -47,9 +47,10 @@ public class AccuracyTest
                         }
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Skip files that can't be read
+                    progressLog.AppendLine($"[{totalFiles}] ERROR: {ex.Message}");
+                    Console.WriteLine($"[{totalFiles}] ERROR: {ex.Message}");
                 }
             }
         }
@@ -59,9 +60,13 @@ public class AccuracyTest
             var output = new StringBuilder();
             output.AppendLine($"\nTotal files: {totalFiles}");
             output.AppendLine($"Matched files: {matchedFiles}");
-            output.AppendLine($"Match rate: {(double)matchedFiles / totalFiles * 100:F1}%");
+            if (totalFiles > 0)
+                output.AppendLine($"Match rate: {(double)matchedFiles / totalFiles * 100:F1}%");
             output.AppendLine($"Magic plugin matches: {magicMatches}");
             output.AppendLine($"Time elapsed: {sw.Elapsed:hh\\:mm\\:ss}");
+            output.AppendLine();
+            output.AppendLine("=== Progress Log ===");
+            output.Append(progressLog);
 
             var message = output.ToString();
             Console.WriteLine(message);
