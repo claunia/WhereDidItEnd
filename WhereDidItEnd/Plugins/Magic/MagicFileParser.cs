@@ -782,9 +782,10 @@ internal static class MagicFileParser
                             }
                         }
 
-                        // Not recognized, keep the backslash
-                        result.Add((byte)str[i]);
-                        i++;
+                        // Not recognized: in magic file format, backslash escapes any character
+                        // (e.g. \^ is a literal caret). Skip the backslash, use the character.
+                        result.Add((byte)nextChar);
+                        i += 2;
 
                         break;
                 }
