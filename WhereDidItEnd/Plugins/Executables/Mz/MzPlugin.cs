@@ -62,7 +62,43 @@ public sealed class MzPlugin : IPlugin
 
             if(mz == null || !mz.Recognized) return null;
 
-            return new PluginAnalysisResult(true, mz.IconPng, mz.IconPng, BuildInformation(mz), BuildType(mz),
+            byte[]? icon = mz.IconPng;
+            if(icon == null && mz.Type.StartsWith("DOS"))
+            {
+                // Use default DOS icon for plain DOS executables without extracted icons
+                try
+                {
+                    string dosIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "dos.png");
+                    if(File.Exists(dosIconPath))
+                    {
+                        icon = await File.ReadAllBytesAsync(dosIconPath, cancellationToken);
+                    }
+                }
+                catch
+                {
+                    // Continue without icon if loading fails
+                }
+            }
+
+            byte[]? thumbnail = icon;
+            if(thumbnail == null && mz.Type.StartsWith("DOS"))
+            {
+                // Use default DOS thumbnail for plain DOS executables without extracted thumbnails
+                try
+                {
+                    string dosThumbnailPath = Path.Combine(AppContext.BaseDirectory, "Assets", "thumbnails", "dos.png");
+                    if(File.Exists(dosThumbnailPath))
+                    {
+                        thumbnail = await File.ReadAllBytesAsync(dosThumbnailPath, cancellationToken);
+                    }
+                }
+                catch
+                {
+                    // Continue without thumbnail if loading fails
+                }
+            }
+
+            return new PluginAnalysisResult(true, icon, thumbnail, BuildInformation(mz), BuildType(mz),
                                             GetMimeType(mz));
         }
         catch
