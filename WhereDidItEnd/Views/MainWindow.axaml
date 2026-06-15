@@ -250,7 +250,7 @@
 
                 <!-- File Grid -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
                               Background="{DynamicResource BackgroundColor}">
                     <ItemsControl ItemsSource="{Binding CurrentFiles}"
                                   Padding="16">
