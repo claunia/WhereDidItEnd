@@ -146,6 +146,7 @@ public class TextFilePlugin : IPlugin
                b != 9 &&                     // Tab
                b != 10 &&                    // LF
                b != 13 &&                    // CR
+               b != 0x1A &&                   // SUB (DOS end-of-file marker)
                b != 27 &&                    // ESC (for ANSI codes)
                b != 0x85)                    // NEL (Next Line)
             {
@@ -160,7 +161,7 @@ public class TextFilePlugin : IPlugin
     // are allowed in text), 0xff is never valid, and C1 control codes (0x80-0x9f)
     // disqualify a buffer from being ISO-8859 (but not from "extended-ASCII").
     private static bool IsAllowedControlByte(byte b) =>
-        b is 0x08 or 0x09 or 0x0A or 0x0C or 0x0D or 0x1B;
+        b is 0x08 or 0x09 or 0x0A or 0x0C or 0x0D or 0x1A or 0x1B;
 
     private static bool LooksLatin1(byte[] buffer)
     {
