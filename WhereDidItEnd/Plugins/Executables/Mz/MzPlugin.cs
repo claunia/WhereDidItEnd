@@ -62,7 +62,8 @@ public sealed class MzPlugin : IPlugin
 
             if(mz == null || !mz.Recognized) return null;
 
-            return new PluginAnalysisResult(true, null, null, BuildInformation(mz), BuildType(mz), GetMimeType(mz));
+            return new PluginAnalysisResult(true, mz.IconPng, mz.IconPng, BuildInformation(mz), BuildType(mz),
+                                            GetMimeType(mz));
         }
         catch
         {
@@ -72,9 +73,13 @@ public sealed class MzPlugin : IPlugin
 
     private static string BuildType(MZ mz)
     {
-        if(mz.DosExtender != null) return $"{mz.Type}, {mz.DosExtender}";
+        string baseType = mz.Type;
 
-        return mz.Type;
+        if(baseType.StartsWith("GEM") || baseType.StartsWith("MagiC")) return baseType;
+
+        if(mz.DosExtender != null) return $"{baseType}, {mz.DosExtender}";
+
+        return baseType;
     }
 
     private static string BuildInformation(MZ mz)
@@ -85,12 +90,24 @@ public sealed class MzPlugin : IPlugin
 
         if(!string.IsNullOrEmpty(mz.RequiredOperatingSystem.Name)) parts.Add($"OS: {mz.RequiredOperatingSystem.Name}");
 
-        if(mz.DosExtender != null) parts.Add($"DOS Extender: {mz.DosExtender}");
+        if(mz.DosExtender != null && !mz.Type.StartsWith("GEM") && !mz.Type.StartsWith("MagiC"))
+            parts.Add($"DOS Extender: {mz.DosExtender}");
+
+        if(mz.ResourceObjectRoots != null && mz.ResourceHeader.HasValue)
+        {
+            parts.Add(
+                $"GEM Resources: {mz.ResourceObjectRoots.Length} tree(s), {mz.ResourceHeader.Value.rsh_nobs} object(s)");
+        }
 
         if(!string.IsNullOrEmpty(mz.Information)) parts.Add(mz.Information);
 
         return string.Join(", ", parts);
     }
 
-    private static string GetMimeType(MZ mz) => "application/x-dosexec";
+    private static string GetMimeType(MZ mz)
+    {
+        if(mz.Type.StartsWith("GEM") || mz.Type.StartsWith("MagiC")) return "application/x-gem";
+
+        return "application/x-dosexec";
+    }
 }

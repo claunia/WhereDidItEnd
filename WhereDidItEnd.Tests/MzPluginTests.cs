@@ -45,14 +45,14 @@ public class MzPluginTests
     }
 
     [Fact]
-    public async Task RcsApp_Recognized_PlainMz()
+    public async Task RcsApp_Recognized_GemExecutable()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/gem/rcs.app", CancellationToken.None);
 
         Assert.NotNull(result);
         Assert.True(result.Identified);
-        Assert.Equal("DOS Executable (MZ)", result.Type);
-        Assert.Equal("application/x-dosexec", result.MimeType);
+        Assert.Equal("GEM Executable", result.Type);
+        Assert.Equal("application/x-gem", result.MimeType);
     }
 
     [Fact]
@@ -117,5 +117,17 @@ public class MzPluginTests
         bool recognized = MZ.Identify("/etc/passwd");
 
         Assert.False(recognized);
+    }
+
+    [Fact]
+    public void RcsApp_GemResources_Parsed()
+    {
+        var mz = new MZ($"{TestFilesRoot}/gem/rcs.app");
+
+        Assert.True(mz.Recognized);
+        Assert.Equal("GEM Executable", mz.Type);
+        Assert.NotNull(mz.ResourceHeader);
+        Assert.Equal(0, mz.ResourceHeader.Value.rsh_vrsn);  // PC-GEM format
+        Assert.Equal("PC-GEM", mz.RequiredOperatingSystem.Name);
     }
 }
