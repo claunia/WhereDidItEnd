@@ -12,8 +12,8 @@ public sealed class PluginService
     public static PluginService Instance => _instance ??= new PluginService();
 
     public async Task AnalyzeFileAsync(string                  filePath,     Action<string, byte[]?> setIcon,
-                                       Action<string, byte[]?> setThumbnail, Action<string>          setInformation,
-                                       Action<string>          setType,      Action<string>          setMimeType,
+                                       Action<string, byte[]?> setThumbnail, Action<string?>         setInformation,
+                                       Action<string>         setType,      Action<string>         setMimeType,
                                        CancellationToken       cancellationToken)
     {
         IReadOnlyList<IPlugin> plugins = PluginRegistry.GetAllPlugins();

@@ -2,6 +2,8 @@ namespace WhereDidItEnd.Plugins;
 
 public class TextFilePlugin : IPlugin
 {
+    private const int MAXLINELEN = 300;  // From libmagic ascmagic.c
+
     public string Name => "Text File Plugin";
 
     public Guid UniqueId => new("550e8400-e29b-41d4-a716-446655440000");
@@ -9,43 +11,15 @@ public class TextFilePlugin : IPlugin
     public async Task<PluginAnalysisResult?> AnalyzeAsync(string filePath, CancellationToken cancellationToken)
     {
         string extension = Path.GetExtension(filePath).ToLowerInvariant();
-        string fileName = Path.GetFileName(filePath).ToLowerInvariant();
 
-        // Check for known text extensions
-        if(extension is ".txt" or ".log" or ".csv" or ".json" or ".xml" or ".yaml" or ".yml" or ".cfg" or ".conf" or ".ini" or ".sh" or ".bat")
-        {
-            string info = extension switch
-                          {
-                              ".txt"                                        => "Plain text document",
-                              ".log"                                        => "Log file",
-                              ".csv"                                        => "Comma-separated values",
-                              ".json"                                       => "JSON data file",
-                              ".xml"                                        => "XML markup file",
-                              ".yaml" or ".yml"                             => "YAML configuration file",
-                              ".cfg" or ".conf" or ".ini"                   => "Configuration file",
-                              ".sh"                                         => "Bourne-Again shell script",
-                              ".bat"                                        => "DOS batch file",
-                              _                                             => "Text file"
-                          };
-
-            var result = new PluginAnalysisResult(true,
-                                                  null,
-                                                  null,
-                                                  info,
-                                                  "Text Document",
-                                                  extension == ".txt" ? "text/plain" : $"text/{extension[1..]}");
-
-            return result;
-        }
-
-        // Fallback: check if file is plain ASCII text (for files without extensions or unknown extensions)
+        // Check if file is plain ASCII text
         // Only check if file is reasonably small (< 1MB) to avoid scanning huge files
         try
         {
             var fileInfo = new FileInfo(filePath);
             if(fileInfo.Length > 0 && fileInfo.Length < 1_000_000)
             {
-                byte[] buffer = new byte[Math.Min(8192, fileInfo.Length)];
+                byte[] buffer = new byte[Math.Min(8192, (int)fileInfo.Length)];
                 using(var fs = File.OpenRead(filePath))
                 {
                     await fs.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
@@ -54,16 +28,83 @@ public class TextFilePlugin : IPlugin
                 // Check if buffer contains only printable ASCII and common whitespace
                 if(IsAsciiText(buffer))
                 {
-                    // Check if file has line terminators
-                    bool hasLineTerminators = buffer.AsSpan().Contains((byte)'\n') || buffer.AsSpan().Contains((byte)'\r');
-                    string description = hasLineTerminators ? "ASCII text" : "ASCII text, with no line terminators";
+                    // Analyze the entire file to detect line terminators and long lines
+                    // This matches libmagic's ascmagic.c algorithm
+                    var (hasCRLF, hasCR, hasLF, hasNEL, hasLongLines) = AnalyzeLineTerminators(filePath);
+
+                    var descriptionParts = new List<string> { "ASCII text" };
+
+                    if(hasLongLines > 0)
+                    {
+                        descriptionParts.Add($"with very long lines ({hasLongLines})");
+                    }
+
+                    // Only report line terminators if:
+                    // - There are NO line terminators at all, OR
+                    // - There are non-LF terminators (CRLF, CR, NEL)
+                    // Don't report if only LF terminators exist (that's the default)
+                    if((hasCRLF == 0 && hasCR == 0 && hasNEL == 0 && hasLF == 0) ||
+                       (hasCRLF != 0 || hasCR != 0 || hasNEL != 0))
+                    {
+                        var terminatorParts = new List<string> { "with" };
+
+                        if(hasCRLF == 0 && hasCR == 0 && hasNEL == 0 && hasLF == 0)
+                        {
+                            terminatorParts.Add("no");
+                        }
+                        else
+                        {
+                            if(hasCRLF > 0)
+                            {
+                                terminatorParts.Add("CRLF");
+                                if(hasCR > 0 || hasLF > 0 || hasNEL > 0)
+                                    terminatorParts.Add(",");
+                            }
+                            if(hasCR > 0)
+                            {
+                                terminatorParts.Add("CR");
+                                if(hasLF > 0 || hasNEL > 0)
+                                    terminatorParts.Add(",");
+                            }
+                            if(hasLF > 0)
+                            {
+                                terminatorParts.Add("LF");
+                                if(hasNEL > 0)
+                                    terminatorParts.Add(",");
+                            }
+                            if(hasNEL > 0)
+                            {
+                                terminatorParts.Add("NEL");
+                            }
+                        }
+
+                        terminatorParts.Add("line terminators");
+                        descriptionParts.Add(string.Join(" ", terminatorParts));
+                    }
+
+                    string description = string.Join(", ", descriptionParts);
+
+                    string mimeType = extension switch
+                    {
+                        ".json"          => "application/json",
+                        ".xml"           => "text/xml",
+                        ".csv"           => "text/csv",
+                        ".html" or ".htm" => "text/html",
+                        ".css"           => "text/css",
+                        ".js" or ".mjs"  => "text/javascript",
+                        ".sh" or ".bash" => "text/x-shellscript",
+                        ".py"            => "text/x-python",
+                        ".yaml" or ".yml" => "text/x-yaml",
+                        ".ini" or ".cfg" or ".conf" => "text/plain",
+                        _                => "text/plain"
+                    };
 
                     var result = new PluginAnalysisResult(true,
                                                           null,
                                                           null,
+                                                          null,
                                                           description,
-                                                          "Text Document",
-                                                          "text/plain");
+                                                          mimeType);
                     return result;
                 }
             }
@@ -92,12 +133,78 @@ public class TextFilePlugin : IPlugin
                b != 9 &&                     // Tab
                b != 10 &&                    // LF
                b != 13 &&                    // CR
-               b != 27)                      // ESC (for ANSI codes)
+               b != 27 &&                    // ESC (for ANSI codes)
+               b != 0x85)                    // NEL (Next Line)
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private (long crlf, long cr, long lf, long nel, long longLines) AnalyzeLineTerminators(string filePath)
+    {
+        long n_crlf = 0, n_cr = 0, n_lf = 0, n_nel = 0;
+        long has_long_lines = 0;
+        int last_line_end = -1;
+        bool seen_cr = false;
+
+        try
+        {
+            using(var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read))
+            {
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+
+                while((bytesRead = fs.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    for(int i = 0; i < bytesRead; i++)
+                    {
+                        byte b = buffer[i];
+
+                        if(b == '\n')
+                        {
+                            if(seen_cr)
+                                n_crlf++;
+                            else
+                                n_lf++;
+                            last_line_end = i;
+                        }
+                        else if(seen_cr)
+                        {
+                            n_cr++;
+                        }
+
+                        seen_cr = (b == '\r');
+                        if(seen_cr)
+                            last_line_end = i;
+
+                        if(b == 0x85)
+                        {
+                            n_nel++;
+                            last_line_end = i;
+                        }
+
+                        // Check for lines longer than MAXLINELEN
+                        if(i > last_line_end + MAXLINELEN)
+                        {
+                            long ll = i - last_line_end;
+                            if(ll > has_long_lines)
+                                has_long_lines = ll;
+                        }
+                    }
+                }
+
+                if(seen_cr && n_cr == 0 && n_crlf == 0)
+                    n_cr++;
+            }
+        }
+        catch
+        {
+            // If we can't read the file, return what we have
+        }
+
+        return (n_crlf, n_cr, n_lf, n_nel, has_long_lines);
     }
 }

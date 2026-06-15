@@ -659,11 +659,17 @@ public sealed class ScanService
 
                     // Analyze with plugins only for newly discovered files
                     await pluginService.AnalyzeFileAsync(pf.FullPath,
-                                                         (pluginName, icon) => file.Icon           = icon,
-                                                         (pluginName, thumbnail) => file.Thumbnail = thumbnail,
-                                                         info => file.Information  = info,
-                                                         type => file.Type         = type,
-                                                         mimeType => file.MimeType = mimeType,
+                                                         (pluginName, icon) => file.Icon           ??= icon,
+                                                         (pluginName, thumbnail) => file.Thumbnail ??= thumbnail,
+                                                         info =>
+                                                         {
+                                                             if(file.Information is not null)
+                                                                 file.Information += Environment.NewLine + info;
+                                                             else
+                                                                 file.Information = info;
+                                                         },
+                                                         type => file.Type         =   string.IsNullOrWhiteSpace(file.Type) ? type : "",
+                                                         mimeType => file.MimeType = string.IsNullOrWhiteSpace(file.MimeType) ? mimeType : "",
                                                          ct);
                 }
 
