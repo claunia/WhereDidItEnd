@@ -22,7 +22,21 @@ public sealed class MagicEvaluator
 
     public MagicEvaluator(MagicDatabase database) => _database = database;
 
-    public MagicMatchResult Evaluate(byte[] buffer, long fileLength)
+    /// <summary>
+    ///     Convenience overload for callers (and tests) that already have the
+    ///     whole file in memory.
+    /// </summary>
+    public MagicMatchResult Evaluate(byte[] buffer, long fileLength) => Evaluate(new MemoryStream(buffer));
+
+    /// <summary>
+    ///     Evaluates the magic database against <paramref name="stream"/>. The stream
+    ///     must be seekable: magic rules can reference offsets anywhere in the file
+    ///     (absolute offsets past any fixed prefix, negative offsets from EOF, and
+    ///     indirect offsets that point anywhere), so the evaluator reads from the
+    ///     stream at whatever position it needs, on demand - like libmagic's
+    ///     pread()-based access.
+    /// </summary>
+    public MagicMatchResult Evaluate(Stream stream)
     {
         var matches        = new List<(int strength, string description, string? mime, IReadOnlyList<string>? ext)>();
         var recursionDepth = 0;
@@ -33,8 +47,7 @@ public sealed class MagicEvaluator
                                                {
                                                    rule
                                                },
-                                               buffer,
-                                               fileLength,
+                                               stream,
                                                0,
                                                ref recursionDepth,
                                                0);
@@ -64,7 +77,7 @@ public sealed class MagicEvaluator
         return new MagicMatchResult(true, description, best.mime, best.ext, best.strength);
     }
 
-    private MatchState? EvaluateChain(MagicEntry[] entries,        byte[] buffer, long fileLength, long baseOffset,
+    private MatchState? EvaluateChain(MagicEntry[] entries,        Stream stream, long baseOffset,
                                       ref int      recursionDepth, long   parentEoffset, bool combineSiblings = false,
                                       bool         flipEndian = false)
     {
@@ -97,7 +110,7 @@ public sealed class MagicEvaluator
                 case MagicOffsetKind.Absolute when entry.Offset.Value < 0:
                     // Negative absolute offsets (continuation level 0 only) are relative to
                     // the end of the file, and establish a new base for this entry's children.
-                    actualOffset    = fileLength + entry.Offset.Value;
+                    actualOffset    = stream.Length + entry.Offset.Value;
                     childBaseOffset = actualOffset;
 
                     break;
@@ -115,7 +128,7 @@ public sealed class MagicEvaluator
                 case MagicOffsetKind.Indirect:
                     long pointerPos = baseOffset + entry.Offset.Value;
 
-                    if(!TryReadIndirectPointer(entry, buffer, pointerPos, flipEndian, out long pointerValue)) continue;
+                    if(!TryReadIndirectPointer(entry, stream, pointerPos, flipEndian, out long pointerValue)) continue;
 
                     actualOffset = pointerValue + entry.Offset.IndirectAdjustment;
 
@@ -135,7 +148,7 @@ public sealed class MagicEvaluator
             // is vacuously true in libmagic - there's nothing there to equal the
             // pattern, so "not equal" holds. E.g. msdos:97's `(0x3c.l) string !PE\0\0`
             // matches plain MS-DOS .COM/.EXE files whose e_lfanew points past EOF.
-            bool outOfBounds = actualOffset < 0 || actualOffset >= fileLength;
+            bool outOfBounds = actualOffset < 0 || actualOffset >= stream.Length;
 
             bool vacuousNotEqual = outOfBounds && entry.Operator == MagicOperator.NotEqual &&
                                    entry.Type.Kind is not (MagicTypeKind.Use or MagicTypeKind.Indirect
@@ -203,8 +216,7 @@ public sealed class MagicEvaluator
 
                         // Then evaluate the children of the named rule
                         MatchState? useResult = EvaluateChain(entry.ResolvedUse.Children.ToArray(),
-                                                              buffer,
-                                                              fileLength,
+                                                              stream,
                                                               actualOffset,
                                                               ref recursionDepth,
                                                               0,
@@ -250,8 +262,7 @@ public sealed class MagicEvaluator
                         recursionDepth++;
 
                         MatchState? indirectResult = EvaluateChain(_database.TopLevelRules.ToArray(),
-                                                                   buffer,
-                                                                   fileLength,
+                                                                   stream,
                                                                    actualOffset,
                                                                    ref recursionDepth,
                                                                    0,
@@ -295,7 +306,7 @@ public sealed class MagicEvaluator
 
                 default:
                     // All other types: read and compare
-                    if(TryMatchEntry(entry, buffer, fileLength, actualOffset, state, flipEndian)) matched = true;
+                    if(TryMatchEntry(entry, stream, actualOffset, state, flipEndian)) matched = true;
 
                     break;
             }
@@ -316,8 +327,7 @@ public sealed class MagicEvaluator
                 if(entry.Children.Count > 0)
                 {
                     MatchState? childrenResult = EvaluateChain(entry.Children.ToArray(),
-                                                               buffer,
-                                                               fileLength,
+                                                               stream,
                                                                childBaseOffset,
                                                                ref recursionDepth,
                                                                eoffset,
@@ -361,7 +371,7 @@ public sealed class MagicEvaluator
         return chainResult;
     }
 
-    private bool TryReadIndirectPointer(MagicEntry entry, byte[] buffer, long offset, bool flipEndian,
+    private bool TryReadIndirectPointer(MagicEntry entry, Stream stream, long offset, bool flipEndian,
                                         out long   pointerValue)
     {
         pointerValue = 0;
@@ -379,9 +389,11 @@ public sealed class MagicEvaluator
                        _          => 4
                    };
 
-        if(offset < 0 || offset + size > buffer.Length) return false;
+        if(offset < 0 || offset + size > stream.Length) return false;
 
-        byte[] bytes = buffer[(int)offset..(int)(offset + size)];
+        byte[] bytes = ReadBytes(stream, offset, size);
+
+        if(bytes.Length < size) return false;
 
         MagicEndian endian = FlipEndian(off.IndirectEndian, flipEndian);
 
@@ -444,13 +456,13 @@ public sealed class MagicEvaluator
                };
     }
 
-    private bool TryMatchEntry(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state,
+    private bool TryMatchEntry(MagicEntry entry, Stream stream, long offset, MatchState state,
                                bool       flipEndian = false)
     {
         // Check bounds for fixed-size types
         int typeSize = entry.Type.SizeBytes;
 
-        if(typeSize > 0 && offset + typeSize > fileLength) return false;
+        if(typeSize > 0 && offset + typeSize > stream.Length) return false;
 
         state.MatchOffset = offset;
 
@@ -458,51 +470,53 @@ public sealed class MagicEvaluator
         return entry.Type.Kind switch
                {
                    MagicTypeKind.Byte or MagicTypeKind.Short or MagicTypeKind.Long or MagicTypeKind.Quad =>
-                       TryMatchNumeric(entry, buffer, offset, state, flipEndian),
+                       TryMatchNumeric(entry, stream, offset, state, flipEndian),
 
-                   MagicTypeKind.Float => TryMatchFloat(entry, buffer, offset, state, flipEndian),
+                   MagicTypeKind.Float => TryMatchFloat(entry, stream, offset, state, flipEndian),
 
-                   MagicTypeKind.Double => TryMatchDouble(entry, buffer, offset, state, flipEndian),
+                   MagicTypeKind.Double => TryMatchDouble(entry, stream, offset, state, flipEndian),
 
-                   MagicTypeKind.String => TryMatchString(entry, buffer, offset, state),
+                   MagicTypeKind.String => TryMatchString(entry, stream, offset, state),
 
-                   MagicTypeKind.Search => TryMatchSearch(entry, buffer, fileLength, offset, state),
+                   MagicTypeKind.Search => TryMatchSearch(entry, stream, offset, state),
 
-                   MagicTypeKind.Regex => TryMatchRegex(entry, buffer, fileLength, offset, state),
+                   MagicTypeKind.Regex => TryMatchRegex(entry, stream, offset, state),
 
-                   MagicTypeKind.PString => TryMatchPstring(entry, buffer, fileLength, offset, state),
+                   MagicTypeKind.PString => TryMatchPstring(entry, stream, offset, state),
 
-                   MagicTypeKind.String16 => TryMatchString16(entry, buffer, offset, state),
+                   MagicTypeKind.String16 => TryMatchString16(entry, stream, offset, state),
 
                    MagicTypeKind.Date
                     or MagicTypeKind.LDate
                     or MagicTypeKind.QDate
                     or MagicTypeKind.QLDate
-                    or MagicTypeKind.QWDate => TryMatchDate(entry, buffer, offset, state, flipEndian),
+                    or MagicTypeKind.QWDate => TryMatchDate(entry, stream, offset, state, flipEndian),
 
                    MagicTypeKind.MsDosDate or MagicTypeKind.MsDosTime => TryMatchMsDosDateTime(entry,
-                       buffer,
+                       stream,
                        offset,
                        state,
                        flipEndian),
 
-                   MagicTypeKind.Guid => TryMatchGuid(entry, buffer, offset, state),
+                   MagicTypeKind.Guid => TryMatchGuid(entry, stream, offset, state),
 
-                   MagicTypeKind.Der => TryMatchDer(entry, buffer, fileLength, offset, state),
+                   MagicTypeKind.Der => TryMatchDer(entry, stream, offset, state),
 
                    _ => false
                };
     }
 
-    private bool TryMatchNumeric(MagicEntry entry, byte[] buffer, long offset, MatchState state,
+    private bool TryMatchNumeric(MagicEntry entry, Stream stream, long offset, MatchState state,
                                  bool       flipEndian = false)
     {
         int sizeBytes = entry.Type.SizeBytes;
 
-        if(offset + sizeBytes > buffer.Length) return false;
+        if(offset + sizeBytes > stream.Length) return false;
 
         // Read bytes
-        byte[] bytes = buffer[(int)offset..(int)(offset + sizeBytes)];
+        byte[] bytes = ReadBytes(stream, offset, sizeBytes);
+
+        if(bytes.Length < sizeBytes) return false;
 
         // Apply endianness
         MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
@@ -575,11 +589,13 @@ public sealed class MagicEvaluator
         return matches;
     }
 
-    private bool TryMatchFloat(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
+    private bool TryMatchFloat(MagicEntry entry, Stream stream, long offset, MatchState state, bool flipEndian = false)
     {
-        if(offset + 4 > buffer.Length) return false;
+        if(offset + 4 > stream.Length) return false;
 
-        byte[] bytes = buffer[(int)offset..(int)(offset + 4)];
+        byte[] bytes = ReadBytes(stream, offset, 4);
+
+        if(bytes.Length < 4) return false;
 
         MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
 
@@ -620,11 +636,13 @@ public sealed class MagicEvaluator
         return matches;
     }
 
-    private bool TryMatchDouble(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
+    private bool TryMatchDouble(MagicEntry entry, Stream stream, long offset, MatchState state, bool flipEndian = false)
     {
-        if(offset + 8 > buffer.Length) return false;
+        if(offset + 8 > stream.Length) return false;
 
-        byte[] bytes = buffer[(int)offset..(int)(offset + 8)];
+        byte[] bytes = ReadBytes(stream, offset, 8);
+
+        if(bytes.Length < 8) return false;
 
         MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
 
@@ -665,7 +683,7 @@ public sealed class MagicEvaluator
         return matches;
     }
 
-    private bool TryMatchString(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchString(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         if(entry.ComparisonBytes == null || entry.ComparisonBytes.Length == 0) return false;
 
@@ -676,15 +694,17 @@ public sealed class MagicEvaluator
         // (file byte minus pattern byte), and '>'/'<' test that difference against 0.
         if(entry.Operator is MagicOperator.Greater or MagicOperator.Less)
         {
-            var compareLength = (int)Math.Min(pattern.Length, buffer.Length - offset);
+            var compareLength = (int)Math.Min(pattern.Length, stream.Length - offset);
 
             if(compareLength < 0) return false;
 
+            byte[] compareBytes = ReadBytes(stream, offset, compareLength);
+
             var diff = 0;
 
-            for(var i = 0; i < compareLength; i++)
+            for(var i = 0; i < compareBytes.Length; i++)
             {
-                diff = buffer[offset + i] - pattern[i];
+                diff = compareBytes[i] - pattern[i];
 
                 if(diff != 0) break;
             }
@@ -702,14 +722,12 @@ public sealed class MagicEvaluator
 
             if(entry.MessageTemplate?.Contains("%s") == true)
             {
-                // Read until null terminator or end of buffer
-                var nullIdx = Array.IndexOf(buffer, (byte)0, (int)offset);
+                // Read until null terminator, end of file, or a sanity cap
+                long nullIdx    = FindByte(stream, 0, offset);
+                long stringEnd  = nullIdx >= 0 ? nullIdx : Math.Min(stream.Length, offset + 65536);
+                var  strLength  = (int)(stringEnd - offset);
 
-                if(nullIdx < 0) nullIdx = buffer.Length;
-
-                var strLength = nullIdx - (int)offset;
-
-                if(strLength > 0) relationalExtractedStr = Encoding.Latin1.GetString(buffer, (int)offset, strLength);
+                if(strLength > 0) relationalExtractedStr = Encoding.Latin1.GetString(ReadBytes(stream, offset, strLength));
             }
 
             state.Description = FormatMessage(entry.MessageTemplate ?? string.Empty, relationalExtractedStr);
@@ -719,9 +737,11 @@ public sealed class MagicEvaluator
             return true;
         }
 
-        if(offset + pattern.Length > buffer.Length) return false;
+        if(offset + pattern.Length > stream.Length) return false;
 
-        byte[] fileBytes = buffer[(int)offset..(int)(offset + pattern.Length)];
+        byte[] fileBytes = ReadBytes(stream, offset, pattern.Length);
+
+        if(fileBytes.Length < pattern.Length) return false;
 
         bool matches = BytesEqual(fileBytes, pattern, entry.Type.StringFlags);
         state.MatchLength = pattern.Length;
@@ -751,37 +771,39 @@ public sealed class MagicEvaluator
         return true;
     }
 
-    private bool TryMatchSearch(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
+    private bool TryMatchSearch(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         if(entry.ComparisonBytes == null || entry.ComparisonBytes.Length == 0) return false;
 
         byte[] pattern     = entry.ComparisonBytes;
-        int    searchRange = entry.Type.SearchRange ?? (int)Math.Min(fileLength - offset, 4096);
-        long   endPos      = Math.Min(offset + searchRange, buffer.Length - pattern.Length + 1);
+        int    searchRange = entry.Type.SearchRange ?? (int)Math.Min(stream.Length - offset, 4096);
 
-        for(long i = offset; i < endPos; i++)
+        // Read the whole search window in one go and scan it locally.
+        long   windowLen = Math.Max(0, Math.Min(searchRange + pattern.Length - 1, stream.Length - offset));
+        byte[] window    = ReadBytes(stream, offset, (int)windowLen);
+
+        long limit = Math.Min(searchRange, window.Length - pattern.Length + 1);
+
+        for(long i = 0; i < limit; i++)
         {
-            if(i + pattern.Length <= buffer.Length)
+            byte[] fileBytes = window[(int)i..(int)(i + pattern.Length)];
+
+            if(BytesEqual(fileBytes, pattern, entry.Type.StringFlags))
             {
-                byte[] fileBytes = buffer[(int)i..(int)(i + pattern.Length)];
+                state.MatchLength = pattern.Length;
+                state.MatchOffset = offset + i;
+                state.Description = FormatMessage(entry.MessageTemplate, "");
+                if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+                if(entry.Extensions != null) state.Extensions = entry.Extensions;
 
-                if(BytesEqual(fileBytes, pattern, entry.Type.StringFlags))
-                {
-                    state.MatchLength = pattern.Length;
-                    state.MatchOffset = i;
-                    state.Description = FormatMessage(entry.MessageTemplate, "");
-                    if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
-                    if(entry.Extensions != null) state.Extensions = entry.Extensions;
-
-                    return true;
-                }
+                return true;
             }
         }
 
         return false;
     }
 
-    private bool TryMatchRegex(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
+    private bool TryMatchRegex(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         if(entry.RegexPattern == null) return false;
 
@@ -799,8 +821,8 @@ public sealed class MagicEvaluator
             }
         }
 
-        long   endPos      = Math.Min(offset + (entry.Type.SearchRange ?? 4096), fileLength);
-        byte[] searchBytes = buffer[(int)offset..(int)endPos];
+        long   endPos      = Math.Min(offset + (entry.Type.SearchRange ?? 4096), stream.Length);
+        byte[] searchBytes = ReadBytes(stream, offset, (int)(endPos - offset));
         string searchText  = Encoding.Latin1.GetString(searchBytes);
 
         Match match = entry.CompiledRegex.Match(searchText);
@@ -821,7 +843,7 @@ public sealed class MagicEvaluator
         return false;
     }
 
-    private bool TryMatchPstring(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
+    private bool TryMatchPstring(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         // Read length prefix
         int lengthSize = entry.Type.PstringLengthKind switch
@@ -832,20 +854,27 @@ public sealed class MagicEvaluator
                              _   => 1
                          };
 
-        if(offset + lengthSize > buffer.Length) return false;
+        if(offset + lengthSize > stream.Length) return false;
+
+        byte[] lengthBytes = ReadBytes(stream, offset, lengthSize);
+
+        if(lengthBytes.Length < lengthSize) return false;
 
         long stringLength = entry.Type.PstringLengthKind switch
                             {
-                                'b' => buffer[(int)offset],
-                                'H' => BitConverter.ToUInt16(buffer, (int)offset),
-                                'L' => BitConverter.ToUInt32(buffer, (int)offset),
-                                'J' => BitConverter.ToUInt32(buffer, (int)offset),
+                                'b' => lengthBytes[0],
+                                'H' => BitConverter.ToUInt16(lengthBytes, 0),
+                                'L' => BitConverter.ToUInt32(lengthBytes, 0),
+                                'J' => BitConverter.ToUInt32(lengthBytes, 0),
                                 _   => 0
                             };
 
-        if(offset + lengthSize + stringLength > buffer.Length) return false;
+        if(offset + lengthSize + stringLength > stream.Length) return false;
 
-        byte[] stringBytes  = buffer[(int)(offset + lengthSize)..(int)(offset + lengthSize + stringLength)];
+        byte[] stringBytes = ReadBytes(stream, offset + lengthSize, (int)stringLength);
+
+        if(stringBytes.Length < stringLength) return false;
+
         string extractedStr = Encoding.Latin1.GetString(stringBytes);
 
         // Compare against pattern unless operator is "always match" (x)
@@ -876,15 +905,21 @@ public sealed class MagicEvaluator
         return true;
     }
 
-    private bool TryMatchString16(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchString16(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         if(entry.ComparisonBytes == null || entry.ComparisonBytes.Length == 0) return false;
 
         // UTF-16 comparison
-        if(offset + entry.ComparisonBytes.Length * 2 > buffer.Length) return false;
+        int byteLength = entry.ComparisonBytes.Length * 2;
+
+        if(offset + byteLength > stream.Length) return false;
+
+        byte[] bytes = ReadBytes(stream, offset, byteLength);
+
+        if(bytes.Length < byteLength) return false;
 
         Encoding encoding   = entry.Type.Endian == MagicEndian.Little ? Encoding.Unicode : Encoding.BigEndianUnicode;
-        string   fileStr    = encoding.GetString(buffer, (int)offset, entry.ComparisonBytes.Length * 2);
+        string   fileStr    = encoding.GetString(bytes);
         string   patternStr = Encoding.Latin1.GetString(entry.ComparisonBytes);
 
         bool matches = fileStr == patternStr;
@@ -902,7 +937,7 @@ public sealed class MagicEvaluator
         return false;
     }
 
-    private bool TryMatchDate(MagicEntry entry, byte[] buffer, long offset, MatchState state, bool flipEndian = false)
+    private bool TryMatchDate(MagicEntry entry, Stream stream, long offset, MatchState state, bool flipEndian = false)
     {
         int dateSize = entry.Type.Kind == MagicTypeKind.Quad   ||
                        entry.Type.Kind == MagicTypeKind.QLDate ||
@@ -910,9 +945,11 @@ public sealed class MagicEvaluator
                            ? 8
                            : 4;
 
-        if(offset + dateSize > buffer.Length) return false;
+        if(offset + dateSize > stream.Length) return false;
 
-        byte[] dateBytes = buffer[(int)offset..(int)(offset + dateSize)];
+        byte[] dateBytes = ReadBytes(stream, offset, dateSize);
+
+        if(dateBytes.Length < dateSize) return false;
 
         MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
 
@@ -951,12 +988,14 @@ public sealed class MagicEvaluator
         return true;
     }
 
-    private bool TryMatchMsDosDateTime(MagicEntry entry, byte[] buffer, long offset, MatchState state,
+    private bool TryMatchMsDosDateTime(MagicEntry entry, Stream stream, long offset, MatchState state,
                                        bool       flipEndian = false)
     {
-        if(offset + 2 > buffer.Length) return false;
+        if(offset + 2 > stream.Length) return false;
 
-        byte[] bytes = buffer[(int)offset..(int)(offset + 2)];
+        byte[] bytes = ReadBytes(stream, offset, 2);
+
+        if(bytes.Length < 2) return false;
 
         MagicEndian endian = FlipEndian(entry.Type.Endian, flipEndian);
 
@@ -995,14 +1034,17 @@ public sealed class MagicEvaluator
         return true;
     }
 
-    private bool TryMatchGuid(MagicEntry entry, byte[] buffer, long offset, MatchState state)
+    private bool TryMatchGuid(MagicEntry entry, Stream stream, long offset, MatchState state)
     {
         if(entry.ComparisonBytes == null || entry.ComparisonBytes.Length != 16) return false;
 
-        if(offset + 16 > buffer.Length) return false;
+        if(offset + 16 > stream.Length) return false;
 
-        byte[] fileBytes = buffer[(int)offset..(int)(offset + 16)];
-        bool   matches   = fileBytes.SequenceEqual(entry.ComparisonBytes);
+        byte[] fileBytes = ReadBytes(stream, offset, 16);
+
+        if(fileBytes.Length < 16) return false;
+
+        bool matches = fileBytes.SequenceEqual(entry.ComparisonBytes);
 
         state.MatchLength = 16;
 
@@ -1019,7 +1061,7 @@ public sealed class MagicEvaluator
         return false;
     }
 
-    private bool TryMatchDer(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state) =>
+    private bool TryMatchDer(MagicEntry entry, Stream stream, long offset, MatchState state) =>
 
         // DER matching is not fully implemented - skip for now
         // A complete implementation would parse ASN.1 BER/DER structures
@@ -1041,6 +1083,60 @@ public sealed class MagicEvaluator
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Reads up to <paramref name="count"/> bytes starting at <paramref name="offset"/>
+    ///     from anywhere in the stream, seeking as needed. Returns a shorter array
+    ///     (possibly empty) if the read would go past EOF or the request is out of range.
+    /// </summary>
+    private static byte[] ReadBytes(Stream stream, long offset, int count)
+    {
+        if(offset < 0 || count <= 0 || offset >= stream.Length) return [];
+
+        count = (int)Math.Min(count, stream.Length - offset);
+
+        stream.Position = offset;
+
+        var buf       = new byte[count];
+        var totalRead = 0;
+
+        while(totalRead < count)
+        {
+            int read = stream.Read(buf, totalRead, count - totalRead);
+            if(read == 0) break;
+
+            totalRead += read;
+        }
+
+        if(totalRead < count) Array.Resize(ref buf, totalRead);
+
+        return buf;
+    }
+
+    /// <summary>
+    ///     Finds the first occurrence of <paramref name="value"/> at or after
+    ///     <paramref name="start"/>, scanning at most <paramref name="maxScan"/> bytes.
+    ///     Returns -1 if not found within that range.
+    /// </summary>
+    private static long FindByte(Stream stream, byte value, long start, long maxScan = 65536)
+    {
+        long end = Math.Min(stream.Length, start + maxScan);
+
+        const int chunkSize = 4096;
+
+        for(long pos = start; pos < end; pos += chunkSize)
+        {
+            var    len   = (int)Math.Min(chunkSize, end - pos);
+            byte[] chunk = ReadBytes(stream, pos, len);
+
+            int idx = Array.IndexOf(chunk, value);
+            if(idx >= 0) return pos + idx;
+
+            if(chunk.Length < len) break;
+        }
+
+        return -1;
     }
 
     private byte[] ApplyMiddleEndian(byte[] bytes)

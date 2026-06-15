@@ -822,22 +822,35 @@ internal static class MagicFileParser
 
     private static void ParseAnnotation(string annotationLine, MagicEntry entry)
     {
-        if(annotationLine.StartsWith("!:mime ", StringComparison.Ordinal))
-            entry.MimeType = annotationLine["!:mime ".Length..].Trim();
-        else if(annotationLine.StartsWith("!:ext ", StringComparison.Ordinal))
-        {
-            string ext = annotationLine["!:ext ".Length..].Trim();
-            entry.Extensions = ext.Split('/').ToList();
-        }
-        else if(annotationLine.StartsWith("!:strength ", StringComparison.Ordinal))
-        {
-            string strengthStr = annotationLine["!:strength ".Length..].Trim();
+        // Annotation lines are "!:key<whitespace>value" - magic files separate the
+        // key from its value with a tab, not a space, so split on either.
+        int wsIdx = annotationLine.IndexOfAny([' ', '\t']);
 
-            if(strengthStr.Length > 0)
-            {
-                char op                                                            = strengthStr[0];
-                if(int.TryParse(strengthStr[1..], out int operand)) entry.Strength = new MagicStrength(op, operand);
-            }
+        if(wsIdx < 0) return;
+
+        string key   = annotationLine[..wsIdx];
+        string value = annotationLine[(wsIdx + 1)..].Trim(' ', '\t');
+
+        switch(key)
+        {
+            case "!:mime":
+                entry.MimeType = value;
+
+                break;
+
+            case "!:ext":
+                entry.Extensions = value.Split('/').ToList();
+
+                break;
+
+            case "!:strength":
+                if(value.Length > 0)
+                {
+                    char op                                                            = value[0];
+                    if(int.TryParse(value[1..], out int operand)) entry.Strength = new MagicStrength(op, operand);
+                }
+
+                break;
         }
     }
 

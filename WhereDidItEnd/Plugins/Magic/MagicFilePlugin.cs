@@ -15,29 +15,23 @@ public class MagicFilePlugin : IPlugin
             // Ensure database is loaded
             MagicDatabase database = await MagicDatabaseService.Instance.GetDatabaseAsync(cancellationToken);
 
-            // Read file content for analysis
-            byte[] buffer;
+            MagicMatchResult result;
 
             try
             {
-                using(FileStream fs = File.OpenRead(filePath))
-                {
-                    // Read up to 64KB for initial analysis
-                    var bufferSize = (int)Math.Min(fs.Length, 65536);
-                    buffer = new byte[bufferSize];
-                    int read = await fs.ReadAsync(buffer, cancellationToken);
-                    if(read < bufferSize) Array.Resize(ref buffer, read);
-                }
+                // The evaluator reads directly from the file stream at whatever
+                // offsets the magic rules need (absolute, negative-from-EOF, or
+                // indirect) - no fixed-size buffer cap.
+                using FileStream fs = File.OpenRead(filePath);
+
+                var evaluator = new MagicEvaluator(database);
+                result = evaluator.Evaluate(fs);
             }
             catch
             {
                 // Can't read file, return generic fallback
                 return new PluginAnalysisResult(true, null, null, null, "data", "application/octet-stream");
             }
-
-            // Evaluate against magic database
-            var              evaluator = new MagicEvaluator(database);
-            MagicMatchResult result    = evaluator.Evaluate(buffer, new FileInfo(filePath).Length);
 
             // No magic rule produced a real identification: let other plugins
             // (e.g. TextFilePlugin, ImagePlugin) speak for this file instead of
