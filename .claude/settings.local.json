@@ -15,7 +15,12 @@
       "Bash(echo '/run/media/claunia/CLAUNIA/scsi/1394cd.sys')",
       "Bash(echo '/run/media/claunia/CLAUNIA/scsi/amsida.sys')",
       "Bash(grep -E \"Plugin\\\\.cs$\")",
-      "Bash(xargs basename -a)"
+      "Bash(xargs basename -a)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(MAGIC_DEBUG=1 dotnet run -c Release)"
     ]
+  },
+  "worktree": {
+    "bgIsolation": "none"
   }
 }

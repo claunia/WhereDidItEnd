@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Globalization;
 using WhereDidItEnd.Services;
 using Xunit;
 
@@ -12,45 +10,54 @@ public class EvaluationTest
     {
         var clauniaRoot = "/run/media/claunia/CLAUNIA";
 
-        if(!Directory.Exists(clauniaRoot))
-        {
-            return;
-        }
+        if(!Directory.Exists(clauniaRoot)) return;
 
-        var pluginService = PluginService.Instance;
-        var allFiles = Directory.GetFiles(clauniaRoot, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToList();
+        PluginService pluginService = PluginService.Instance;
+
+        var allFiles = Directory.GetFiles(clauniaRoot, "*", SearchOption.AllDirectories)
+                                .OrderBy(f => f, StringComparer.Ordinal)
+                                .ToList();
 
         var resultSummary = new Dictionary<string, int>
         {
-            {"exact_matches", 0},
-            {"total_files", allFiles.Count},
-            {"errors", 0},
-            {"empty_output", 0},
-            {"other_mismatch", 0}
+            {
+                "exact_matches", 0
+            },
+            {
+                "total_files", allFiles.Count
+            },
+            {
+                "errors", 0
+            },
+            {
+                "empty_output", 0
+            },
+            {
+                "other_mismatch", 0
+            }
         };
 
-        var outputFile = "/tmp/evaluation_results.txt";
-        using var writer = new StreamWriter(outputFile, false);
+        var       outputFile = "/tmp/evaluation_results.txt";
+        using var writer     = new StreamWriter(outputFile, false);
 
         writer.WriteLine($"Evaluating {allFiles.Count} files...\n");
 
-        foreach(var file in allFiles)
+        foreach(string file in allFiles)
         {
-            var fileName = Path.GetFileName(file);
-            var fileType = "";
-            var mimeType = "";
+            string fileName = Path.GetFileName(file);
+            var    fileType = "";
+            var    mimeType = "";
 
             try
             {
-                await pluginService.AnalyzeFileAsync(
-                    file,
-                    (name, icon) => { },
-                    (name, thumb) => { },
-                    (info) => { },
-                    (type) => fileType = type ?? "",
-                    (mime) => mimeType = mime ?? "",
-                    CancellationToken.None
-                );
+                await pluginService.AnalyzeFileAsync(file,
+                                                     (name, icon) => {},
+                                                     (name, thumb) => {},
+                                                     info => {},
+                                                     type => fileType = type ?? "",
+                                                     mime => mimeType = mime ?? "",
+                                                     (name, exif) => {},
+                                                     CancellationToken.None);
 
                 if(string.IsNullOrEmpty(fileType))
                 {
@@ -58,9 +65,7 @@ public class EvaluationTest
                     writer.WriteLine($"{fileName}: (empty)");
                 }
                 else
-                {
                     writer.WriteLine($"{fileName}: {fileType}");
-                }
             }
             catch(Exception ex)
             {
@@ -70,10 +75,7 @@ public class EvaluationTest
         }
 
         writer.WriteLine("\n--- Summary ---");
-        foreach(var kvp in resultSummary)
-        {
-            writer.WriteLine($"{kvp.Key}: {kvp.Value}");
-        }
+        foreach(KeyValuePair<string, int> kvp in resultSummary) writer.WriteLine($"{kvp.Key}: {kvp.Value}");
 
         Console.WriteLine($"Results written to {outputFile}");
         Console.WriteLine($"Total files: {allFiles.Count}");

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WhereDidItEnd.Database.Models;
 using WhereDidItEnd.Plugins;
 
 namespace WhereDidItEnd.Services;
@@ -11,10 +12,10 @@ public sealed class PluginService
 
     public static PluginService Instance => _instance ??= new PluginService();
 
-    public async Task AnalyzeFileAsync(string                  filePath,     Action<string, byte[]?> setIcon,
-                                       Action<string, byte[]?> setThumbnail, Action<string?>         setInformation,
-                                       Action<string>         setType,      Action<string>         setMimeType,
-                                       CancellationToken       cancellationToken)
+    public async Task AnalyzeFileAsync(string filePath, Action<string, byte[]?> setIcon,
+                                       Action<string, byte[]?> setThumbnail, Action<string?> setInformation,
+                                       Action<string> setType, Action<string> setMimeType, Action<string, EXIF> setExif,
+                                       CancellationToken cancellationToken)
     {
         IReadOnlyList<IPlugin> plugins = PluginRegistry.GetAllPlugins();
 
@@ -35,6 +36,8 @@ public sealed class PluginService
                 if(!string.IsNullOrEmpty(result.Type)) setType(result.Type);
 
                 if(!string.IsNullOrEmpty(result.MimeType)) setMimeType(result.MimeType);
+
+                if(result.Exif is not null) setExif(plugin.Name, result.Exif);
             }
             catch(Exception ex)
             {

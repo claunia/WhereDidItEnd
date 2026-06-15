@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using WhereDidItEnd.Services;
 using Xunit;
 
@@ -12,40 +11,38 @@ public class MismatchAnalysisTest
     {
         var clauniaRoot = "/run/media/claunia/CLAUNIA";
 
-        if(!Directory.Exists(clauniaRoot))
-        {
-            return;
-        }
+        if(!Directory.Exists(clauniaRoot)) return;
 
-        var pluginService = PluginService.Instance;
+        PluginService pluginService = PluginService.Instance;
+
         var allFiles = Directory.GetFiles(clauniaRoot, "*", SearchOption.AllDirectories)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToList();
+                                .OrderBy(f => f, StringComparer.Ordinal)
+                                .ToList();
 
-        var mismatchCategories = new Dictionary<string, int>();
-        var outputFile = "/tmp/mismatch_analysis.txt";
-        using var writer = new StreamWriter(outputFile, false);
+        var       mismatchCategories = new Dictionary<string, int>();
+        var       outputFile         = "/tmp/mismatch_analysis.txt";
+        using var writer             = new StreamWriter(outputFile, false);
 
         writer.WriteLine($"Analyzing all {allFiles.Count} files...\n");
 
-        foreach(var filePath in allFiles)
+        foreach(string filePath in allFiles)
         {
-            var fileName = Path.GetFileName(filePath);
+            string fileName = Path.GetFileName(filePath);
 
             // Get expected output from file command
             string expected = GetFileCommandOutput(filePath);
 
             // Get actual output from plugins
-            string actual = "";
-            await pluginService.AnalyzeFileAsync(
-                filePath,
-                (name, icon) => { },
-                (name, thumb) => { },
-                (info) => { },
-                (type) => actual = type ?? "",
-                (mime) => { },
-                CancellationToken.None
-            );
+            var actual = "";
+
+            await pluginService.AnalyzeFileAsync(filePath,
+                                                 (name, icon) => {},
+                                                 (name, thumb) => {},
+                                                 info => {},
+                                                 type => actual = type ?? "",
+                                                 mime => {},
+                                                 (name, exif) => {},
+                                                 CancellationToken.None);
 
             if(string.IsNullOrEmpty(actual))
             {
@@ -57,10 +54,7 @@ public class MismatchAnalysisTest
             {
                 // Categorize the mismatch
                 string category = CategorizeMismatch(expected, actual);
-                if(!mismatchCategories.ContainsKey(category))
-                {
-                    mismatchCategories[category] = 0;
-                }
+                if(!mismatchCategories.ContainsKey(category)) mismatchCategories[category] = 0;
                 mismatchCategories[category]++;
             }
         }
@@ -68,10 +62,8 @@ public class MismatchAnalysisTest
         writer.WriteLine("Mismatch Categories:");
         writer.WriteLine("====================\n");
 
-        foreach(var kvp in mismatchCategories.OrderByDescending(x => x.Value))
-        {
+        foreach(KeyValuePair<string, int> kvp in mismatchCategories.OrderByDescending(x => x.Value))
             writer.WriteLine($"{kvp.Key}: {kvp.Value} files");
-        }
 
         writer.WriteLine($"\n\nTotal mismatches: {mismatchCategories.Values.Sum()} files\n");
 
@@ -85,63 +77,61 @@ public class MismatchAnalysisTest
         {
             if(expected.Contains("not stripped") && !actual.Contains("not stripped"))
                 return "ELF missing 'not stripped'";
+
             return "ELF other mismatch";
         }
 
         // Gzip
         if(expected.Contains("gzip") && actual.Contains("gzip"))
         {
-            if(expected.Contains("last modified") && actual.Contains("last modified"))
-                return "Gzip with timestamp";
+            if(expected.Contains("last modified") && actual.Contains("last modified")) return "Gzip with timestamp";
+
             if(!expected.Contains("last modified") && actual.Contains("last modified"))
                 return "Gzip extra metadata (unwanted timestamp)";
+
             return "Gzip other mismatch";
         }
 
         // PDF
         if(expected.Contains("PDF") && actual.Contains("PDF"))
         {
-            if(expected.Contains("page") && !actual.Contains("page"))
-                return "PDF missing page count";
+            if(expected.Contains("page") && !actual.Contains("page")) return "PDF missing page count";
+
             return "PDF other";
         }
 
         // Text/encoding
         if((expected.Contains("text") || expected.Contains("ASCII")) &&
-           (actual.Contains("text") || actual.Contains("ASCII")))
-        {
+           (actual.Contains("text")   || actual.Contains("ASCII")))
             return "Text encoding mismatch";
-        }
 
         // Icons
         if(expected.Contains("icon") && actual.Contains("icon"))
         {
-            if(expected.Contains("TOC") && !actual.Contains("TOC"))
-                return "Icon missing type info";
+            if(expected.Contains("TOC") && !actual.Contains("TOC")) return "Icon missing type info";
+
             return "Icon other";
         }
 
         // Executable
         if((expected.Contains("executable") || expected.Contains("executable")) &&
-           (actual.Contains("executable") || actual.Contains("executable")))
+           (actual.Contains("executable")   || actual.Contains("executable")))
         {
             if(expected.Contains("DOS extender") && !actual.Contains("DOS extender"))
                 return "Executable missing DOS extender info";
+
             return "Executable other";
         }
 
         // Generic mismatch
-        if(expected == "" && actual != "")
-            return "Expected empty, got content";
-        if(expected != "" && actual == "")
-            return "Expected content, got empty";
+        if(expected == "" && actual != "") return "Expected empty, got content";
+        if(expected != "" && actual == "") return "Expected content, got empty";
 
         // Extract first type token for categorization
-        var expectedType = expected.Split(' ').FirstOrDefault() ?? "unknown";
-        var actualType = actual.Split(' ').FirstOrDefault() ?? "unknown";
+        string expectedType = expected.Split(' ').FirstOrDefault() ?? "unknown";
+        string actualType   = actual.Split(' ').FirstOrDefault()   ?? "unknown";
 
-        if(expectedType != actualType)
-            return $"Type mismatch: {expectedType} vs {actualType}";
+        if(expectedType != actualType) return $"Type mismatch: {expectedType} vs {actualType}";
 
         return "Other";
     }
@@ -152,11 +142,11 @@ public class MismatchAnalysisTest
         {
             using var proc = Process.Start(new ProcessStartInfo
             {
-                FileName = "file",
-                Arguments = $"-b \"{filePath}\"",
+                FileName               = "file",
+                Arguments              = $"-b \"{filePath}\"",
                 RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                UseShellExecute        = false,
+                CreateNoWindow         = true
             });
 
             if(proc == null) return "";

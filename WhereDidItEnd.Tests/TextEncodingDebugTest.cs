@@ -11,58 +11,57 @@ public class TextEncodingDebugTest
     {
         var clauniaRoot = "/run/media/claunia/CLAUNIA";
 
-        if(!Directory.Exists(clauniaRoot))
-        {
-            return;
-        }
+        if(!Directory.Exists(clauniaRoot)) return;
 
-        var pluginService = PluginService.Instance;
+        PluginService pluginService = PluginService.Instance;
+
         var allFiles = Directory.GetFiles(clauniaRoot, "*", SearchOption.AllDirectories)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToList();
+                                .OrderBy(f => f, StringComparer.Ordinal)
+                                .ToList();
 
         var textMismatches = new List<(string file, string expected, string got)>();
-        int count = 0;
+        var count          = 0;
 
-        foreach(var filePath in allFiles)
+        foreach(string filePath in allFiles)
         {
-            var fileName = Path.GetFileName(filePath);
+            string fileName = Path.GetFileName(filePath);
 
             // Get expected output from file command
             string expected = GetFileCommandOutput(filePath);
 
             // Get actual output from plugins
-            string actual = "";
-            await pluginService.AnalyzeFileAsync(
-                filePath,
-                (name, icon) => { },
-                (name, thumb) => { },
-                (info) => { },
-                (type) => actual = type ?? "",
-                (mime) => { },
-                CancellationToken.None
-            );
+            var actual = "";
+
+            await pluginService.AnalyzeFileAsync(filePath,
+                                                 (name, icon) => {},
+                                                 (name, thumb) => {},
+                                                 info => {},
+                                                 type => actual = type ?? "",
+                                                 mime => {},
+                                                 (name, exif) => {},
+                                                 CancellationToken.None);
 
             // Look for text encoding mismatches
             if((expected.Contains("text") || expected.Contains("ASCII") || expected.Contains("ISO")) &&
-               (actual.Contains("text") || actual.Contains("ASCII") || actual.Contains("ISO")))
+               (actual.Contains("text")   || actual.Contains("ASCII")   || actual.Contains("ISO")))
             {
                 if(actual != expected)
                 {
                     textMismatches.Add((fileName, expected, actual));
                     count++;
-                    if(count >= 30)  // Only show first 30
+
+                    if(count >= 30) // Only show first 30
                         break;
                 }
             }
         }
 
-        var outputFile = "/tmp/text_encoding_debug.txt";
-        using var writer = new StreamWriter(outputFile, false);
+        var       outputFile = "/tmp/text_encoding_debug.txt";
+        using var writer     = new StreamWriter(outputFile, false);
 
-        writer.WriteLine($"Text encoding mismatches (showing first 30 of 186):\n");
+        writer.WriteLine("Text encoding mismatches (showing first 30 of 186):\n");
 
-        foreach(var (file, expected, got) in textMismatches)
+        foreach((string file, string expected, string got) in textMismatches)
         {
             writer.WriteLine($"File: {file}");
             writer.WriteLine($"  Expected: {expected}");
@@ -79,11 +78,11 @@ public class TextEncodingDebugTest
         {
             using var proc = Process.Start(new ProcessStartInfo
             {
-                FileName = "file",
-                Arguments = $"-b \"{filePath}\"",
+                FileName               = "file",
+                Arguments              = $"-b \"{filePath}\"",
                 RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                UseShellExecute        = false,
+                CreateNoWindow         = true
             });
 
             if(proc == null) return "";

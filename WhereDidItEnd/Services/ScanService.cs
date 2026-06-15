@@ -677,6 +677,7 @@ public sealed class ScanService
                                                              if(string.IsNullOrWhiteSpace(file.MimeType))
                                                                  file.MimeType = mimeType;
                                                          },
+                                                         (pluginName, exif) => file.EXIF ??= exif,
                                                          ct);
                 }
 
