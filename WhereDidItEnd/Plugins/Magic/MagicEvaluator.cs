@@ -757,7 +757,7 @@ public sealed class MagicEvaluator
 
         byte[] pattern     = entry.ComparisonBytes;
         int    searchRange = entry.Type.SearchRange ?? (int)Math.Min(fileLength - offset, 4096);
-        long   endPos      = Math.Min(offset + searchRange, fileLength - pattern.Length + 1);
+        long   endPos      = Math.Min(offset + searchRange, buffer.Length - pattern.Length + 1);
 
         for(long i = offset; i < endPos; i++)
         {
