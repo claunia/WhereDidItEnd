@@ -721,6 +721,26 @@ internal static class MagicFileParser
                         i += 2;
 
                         break;
+                    case 'f':
+                        result.Add((byte)'\f');
+                        i += 2;
+
+                        break;
+                    case 'b':
+                        result.Add((byte)'\b');
+                        i += 2;
+
+                        break;
+                    case 'a':
+                        result.Add((byte)'\a');
+                        i += 2;
+
+                        break;
+                    case 'v':
+                        result.Add((byte)'\v');
+                        i += 2;
+
+                        break;
                     case '\\':
                         result.Add((byte)'\\');
                         i += 2;
