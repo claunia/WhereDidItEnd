@@ -251,7 +251,15 @@ internal static class MagicFileParser
 
     private static MagicOffset ParseOffset(string offsetStr, bool isRelative)
     {
-        if(isRelative) return new MagicOffset(MagicOffsetKind.RelativeToPreviousMatch, ParseNumeric(offsetStr));
+        if(isRelative)
+        {
+            // "&(...)" - an indirect offset whose resolved value is added to where
+            // the previous match in this chain finished.
+            if(offsetStr.StartsWith("(", StringComparison.Ordinal) && offsetStr.EndsWith(")", StringComparison.Ordinal))
+                return ParseIndirectOffset(offsetStr) with { Kind = MagicOffsetKind.RelativeIndirect };
+
+            return new MagicOffset(MagicOffsetKind.RelativeToPreviousMatch, ParseNumeric(offsetStr));
+        }
 
         // Check for indirect offset (x.l), (x.s), etc.
         if(offsetStr.StartsWith("(", StringComparison.Ordinal) && offsetStr.EndsWith(")", StringComparison.Ordinal))
@@ -263,23 +271,40 @@ internal static class MagicFileParser
 
     private static MagicOffset ParseIndirectOffset(string spec)
     {
-        // Format: (offset.sizechar[+-adj])
+        // Format: (offset.sizechar[+-adj]), where offset may have a leading '&'
+        // meaning "relative to where the previous match in this chain finished"
+        // (the pointer is read from parentEoffset + offset rather than base + offset).
         string   inner = spec[1..^1]; // Remove ( )
         string[] parts = inner.Split('.');
 
         if(parts.Length < 2) return new MagicOffset(MagicOffsetKind.Absolute, 0);
 
-        long   baseOffset = ParseNumeric(parts[0]);
+        string baseOffsetStr        = parts[0];
+        bool   pointerPosRelative   = baseOffsetStr.StartsWith("&", StringComparison.Ordinal);
+
+        if(pointerPosRelative) baseOffsetStr = baseOffsetStr[1..];
+
+        long   baseOffset = ParseNumeric(baseOffsetStr);
         string rest       = parts[1];
 
         char sizeChar   = rest[0];
         var  adjustment = 0L;
+        var  op         = '+';
 
-        // Parse [+-]adjustment
+        // Parse [+-*/%&|^]adjustment - a single operator character followed by the
+        // operand, applied to the value read from the indirect pointer location
+        // (e.g. "(8.s*16)" reads a short at offset 8 and multiplies it by 16).
         if(rest.Length > 1)
         {
             string adjStr = rest[1..];
-            adjustment = ParseNumeric(adjStr);
+
+            if(adjStr[0] is '+' or '-' or '*' or '/' or '%' or '&' or '|' or '^')
+            {
+                op         = adjStr[0];
+                adjustment = ParseNumeric(adjStr[1..]);
+            }
+            else
+                adjustment = ParseNumeric(adjStr);
         }
 
         // Lowercase letters = little-endian, uppercase = big-endian, m/M = middle-endian (PDP-11)
@@ -291,9 +316,11 @@ internal static class MagicFileParser
 
         return new MagicOffset(MagicOffsetKind.Indirect, baseOffset)
         {
-            IndirectSizeChar   = char.ToLower(sizeChar),
-            IndirectEndian     = endian,
-            IndirectAdjustment = adjustment
+            IndirectSizeChar                = char.ToLower(sizeChar),
+            IndirectEndian                   = endian,
+            IndirectAdjustment               = adjustment,
+            IndirectOperator                 = op,
+            IndirectPointerPositionRelative = pointerPosRelative
         };
     }
 

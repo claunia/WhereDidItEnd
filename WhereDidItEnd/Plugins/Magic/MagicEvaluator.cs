@@ -126,11 +126,22 @@ public sealed class MagicEvaluator
                     break;
 
                 case MagicOffsetKind.Indirect:
-                    long pointerPos = baseOffset + entry.Offset.Value;
+                case MagicOffsetKind.RelativeIndirect:
+                    // The inner offset's own leading '&' (if any) means the pointer is
+                    // read relative to where the previous match finished, not relative
+                    // to the current base.
+                    long pointerBase = entry.Offset.IndirectPointerPositionRelative ? parentEoffset : baseOffset;
+                    long pointerPos  = pointerBase + entry.Offset.Value;
 
                     if(!TryReadIndirectPointer(entry, stream, pointerPos, flipEndian, out long pointerValue)) continue;
 
-                    actualOffset = pointerValue + entry.Offset.IndirectAdjustment;
+                    long indirectResult = ApplyIndirectOperator(pointerValue, entry.Offset.IndirectOperator, entry.Offset.IndirectAdjustment);
+
+                    // The outer '&' (RelativeIndirect) adds the resolved value to where
+                    // the previous match finished; plain Indirect uses it as-is.
+                    actualOffset = entry.Offset.Kind == MagicOffsetKind.RelativeIndirect
+                                        ? parentEoffset + indirectResult
+                                        : indirectResult;
 
                     // childBaseOffset stays as baseOffset: this entry's own continuation
                     // children (deeper '>' levels in the same magic file) share the same
@@ -289,9 +300,13 @@ public sealed class MagicEvaluator
 
                 case MagicTypeKind.Default:
                     // Default matches unconditionally and prints its own message, e.g.
-                    // `>0 default x \b, MZ for MS-DOS`.
+                    // `>0 default x \b, MZ for MS-DOS`. It doesn't read/compare any
+                    // bytes, but its resolved offset still becomes the eoffset for any
+                    // children using '&'-relative offsets.
                     matched           = true;
                     state.Description = FormatMessage(entry.MessageTemplate, null);
+                    state.MatchOffset = actualOffset;
+                    state.MatchLength = 0;
 
                     break;
 
@@ -301,6 +316,8 @@ public sealed class MagicEvaluator
                     // siblings that follow it rather than setting it.
                     matched           = true;
                     state.Description = FormatMessage(entry.MessageTemplate, null);
+                    state.MatchOffset = actualOffset;
+                    state.MatchLength = 0;
 
                     break;
 
@@ -1084,6 +1101,23 @@ public sealed class MagicEvaluator
 
         return true;
     }
+
+    /// <summary>
+    ///     Applies the operator from an indirect offset spec (e.g. the "*16" in
+    ///     "(8.s*16)") to the value read from the indirect pointer location.
+    /// </summary>
+    private static long ApplyIndirectOperator(long value, char op, long operand) => op switch
+    {
+        '+' => value + operand,
+        '-' => value - operand,
+        '*' => value * operand,
+        '/' => operand != 0 ? value / operand : value,
+        '%' => operand != 0 ? value % operand : value,
+        '&' => value & operand,
+        '|' => value | operand,
+        '^' => value ^ operand,
+        _   => value
+    };
 
     /// <summary>
     ///     Reads up to <paramref name="count"/> bytes starting at <paramref name="offset"/>
