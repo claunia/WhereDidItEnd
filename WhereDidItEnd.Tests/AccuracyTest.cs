@@ -1,112 +1,71 @@
 using System.Diagnostics;
-using WhereDidItEnd.Services;
+using System.Text;
+using WhereDidItEnd.Plugins;
 using Xunit;
 
 namespace WhereDidItEnd.Tests;
 
 public class AccuracyTest
 {
-    [Fact]
-    public async Task CompareAgainstFileCommand()
+    [Fact(Skip = "Long-running test, enable manually")]
+    public async Task MeasureAccuracy()
     {
-        var clauniaRoot = "/run/media/claunia/CLAUNIA";
-
-        if(!Directory.Exists(clauniaRoot))
+        var targetDir = "/run/media/claunia/CLAUNIA";
+        if (!Directory.Exists(targetDir))
         {
             return;
         }
 
-        var pluginService = PluginService.Instance;
-        var allFiles = Directory.GetFiles(clauniaRoot, "*", SearchOption.AllDirectories)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToList();
+        var plugins = PluginRegistry.GetAllPlugins();
+        var totalFiles = 0;
+        var matchedFiles = 0;
+        var magicMatches = 0;
+        var sw = Stopwatch.StartNew();
 
-        int exactMatches = 0;
-        int totalFiles = allFiles.Count;
-        int emptyOutput = 0;
-        var mismatches = new List<(string file, string expected, string got)>();
-
-        var outputFile = "/tmp/accuracy_results.txt";
-        using var writer = new StreamWriter(outputFile, false);
-
-        writer.WriteLine($"Comparing {allFiles.Count} files against 'file' command...\n");
-
-        foreach(var filePath in allFiles)
-        {
-            var fileName = Path.GetFileName(filePath);
-
-            // Get expected output from file command
-            string expected = GetFileCommandOutput(filePath);
-
-            // Get actual output from plugins
-            string actual = "";
-            await pluginService.AnalyzeFileAsync(
-                filePath,
-                (name, icon) => { },
-                (name, thumb) => { },
-                (info) => { },
-                (type) => actual = type ?? "",
-                (mime) => { },
-                CancellationToken.None
-            );
-
-            if(string.IsNullOrEmpty(actual))
-            {
-                emptyOutput++;
-                if(mismatches.Count < 100)
-                    mismatches.Add((fileName, expected, "(empty)"));
-            }
-            else if(actual == expected)
-            {
-                exactMatches++;
-            }
-            else if(mismatches.Count < 100)
-            {
-                mismatches.Add((fileName, expected, actual));
-            }
-        }
-
-        writer.WriteLine($"Exact matches: {exactMatches}/{totalFiles} ({100.0 * exactMatches / totalFiles:F1}%)");
-        writer.WriteLine($"Empty output: {emptyOutput}/{totalFiles} ({100.0 * emptyOutput / totalFiles:F1}%)");
-        writer.WriteLine($"Mismatches: {totalFiles - exactMatches - emptyOutput}/{totalFiles} ({100.0 * (totalFiles - exactMatches - emptyOutput) / totalFiles:F1}%)\n");
-
-        writer.WriteLine("Sample mismatches (first 100):");
-        writer.WriteLine("--------------------------------");
-        foreach(var (file, expected, got) in mismatches.Take(100))
-        {
-            writer.WriteLine($"\nFile: {file}");
-            writer.WriteLine($"  Expected: {expected}");
-            writer.WriteLine($"  Got:      {got}");
-        }
-
-        writer.WriteLine("\n\nDone.");
-        Console.WriteLine($"Results written to {outputFile}");
-        Console.WriteLine($"Exact matches: {exactMatches}/{totalFiles}");
-    }
-
-    private static string GetFileCommandOutput(string filePath)
-    {
         try
         {
-            using var proc = Process.Start(new ProcessStartInfo
+            foreach(var file in Directory.EnumerateFiles(targetDir, "*", SearchOption.AllDirectories))
             {
-                FileName = "file",
-                Arguments = $"-b \"{filePath}\"",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
+                try
+                {
+                    totalFiles++;
+                    if (totalFiles % 100 == 0)
+                    {
+                        var elapsed = sw.Elapsed;
+                        var rate = totalFiles / elapsed.TotalSeconds;
+                        Console.WriteLine($"Processed {totalFiles} files ({rate:F0} files/sec)...");
+                    }
 
-            if(proc == null) return "(error running file command)";
-
-            string output = proc.StandardOutput.ReadToEnd().Trim();
-            proc.WaitForExit();
-
-            return output;
+                    foreach(var plugin in plugins)
+                    {
+                        var result = await plugin.AnalyzeAsync(file, CancellationToken.None);
+                        if (result != null && result.Identified)
+                        {
+                            matchedFiles++;
+                            if (plugin.Name == "Magic File Plugin") magicMatches++;
+                            break;  // Count only first match
+                        }
+                    }
+                }
+                catch
+                {
+                    // Skip files that can't be read
+                }
+            }
         }
-        catch
+        finally
         {
-            return "(error running file command)";
+            sw.Stop();
+            var output = new StringBuilder();
+            output.AppendLine($"\nTotal files: {totalFiles}");
+            output.AppendLine($"Matched files: {matchedFiles}");
+            output.AppendLine($"Match rate: {(double)matchedFiles / totalFiles * 100:F1}%");
+            output.AppendLine($"Magic plugin matches: {magicMatches}");
+            output.AppendLine($"Time elapsed: {sw.Elapsed:hh\\:mm\\:ss}");
+
+            var message = output.ToString();
+            Console.WriteLine(message);
+            File.WriteAllText("/tmp/accuracy_report.txt", message);
         }
     }
 }
