@@ -17,6 +17,12 @@ public class TextFilePlugin : IPlugin
         try
         {
             var fileInfo = new FileInfo(filePath);
+
+            if(fileInfo.Length == 0)
+            {
+                return new PluginAnalysisResult(true, null, null, null, "empty", "inode/x-empty");
+            }
+
             if(fileInfo.Length > 0 && fileInfo.Length < 1_000_000)
             {
                 byte[] buffer = new byte[Math.Min(8192, (int)fileInfo.Length)];
@@ -25,14 +31,21 @@ public class TextFilePlugin : IPlugin
                     await fs.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
                 }
 
-                // Check if buffer contains only printable ASCII and common whitespace
-                if(IsAsciiText(buffer))
+                // Determine the text "kind" following libmagic's encoding.c cascade:
+                // ASCII -> ISO-8859 (Latin-1, no C1 control codes) -> Non-ISO extended-ASCII
+                string? kind = null;
+
+                if(IsAsciiText(buffer)) kind = "ASCII text";
+                else if(LooksLatin1(buffer)) kind = "ISO-8859 text";
+                else if(LooksExtended(buffer)) kind = "Non-ISO extended-ASCII text";
+
+                if(kind != null)
                 {
                     // Analyze the entire file to detect line terminators and long lines
                     // This matches libmagic's ascmagic.c algorithm
                     var (hasCRLF, hasCR, hasLF, hasNEL, hasLongLines) = AnalyzeLineTerminators(filePath);
 
-                    var descriptionParts = new List<string> { "ASCII text" };
+                    var descriptionParts = new List<string> { kind };
 
                     if(hasLongLines > 0)
                     {
@@ -138,6 +151,33 @@ public class TextFilePlugin : IPlugin
             {
                 return false;
             }
+        }
+
+        return true;
+    }
+
+    // Per libmagic's encoding.c: bytes 0x00-0x1f/0x7f are control chars (only a few
+    // are allowed in text), 0xff is never valid, and C1 control codes (0x80-0x9f)
+    // disqualify a buffer from being ISO-8859 (but not from "extended-ASCII").
+    private static bool IsAllowedControlByte(byte b) =>
+        b is 0x08 or 0x09 or 0x0A or 0x0C or 0x0D or 0x1B;
+
+    private static bool LooksLatin1(byte[] buffer)
+    {
+        foreach(byte b in buffer)
+        {
+            if((b < 0x20 || b == 0x7F) && !IsAllowedControlByte(b)) return false;
+            if(b >= 0x80 && b <= 0x9F) return false; // C1 control codes
+        }
+
+        return true;
+    }
+
+    private static bool LooksExtended(byte[] buffer)
+    {
+        foreach(byte b in buffer)
+        {
+            if((b < 0x20 || b == 0x7F) && !IsAllowedControlByte(b)) return false;
         }
 
         return true;
