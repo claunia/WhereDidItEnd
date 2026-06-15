@@ -92,12 +92,9 @@ internal static class MagicFileParser
         if(tokens.Count < 2) return null; // Need at least offset and type
 
         // Parse offset
-        // At nesting level > 0, offsets are relative by default unless they're indirect
-        // With & prefix, they're relative to the END of parent match (eoffset-based)
         try
         {
-            bool offsetIsRelative = isRelativeOffset || entry.Level > 0;
-            entry.Offset = ParseOffset(tokens[0], offsetIsRelative, isEoffsetRelative: isRelativeOffset);
+            entry.Offset = ParseOffset(tokens[0], isRelativeOffset);
         }
         catch
         {
@@ -252,12 +249,9 @@ internal static class MagicFileParser
         return tokens;
     }
 
-    private static MagicOffset ParseOffset(string offsetStr, bool isRelative, bool isEoffsetRelative = false)
+    private static MagicOffset ParseOffset(string offsetStr, bool isRelative)
     {
-        if(isRelative) return new MagicOffset(MagicOffsetKind.RelativeToPreviousMatch, ParseNumeric(offsetStr))
-        {
-            IsEoffsetRelative = isEoffsetRelative
-        };
+        if(isRelative) return new MagicOffset(MagicOffsetKind.RelativeToPreviousMatch, ParseNumeric(offsetStr));
 
         // Check for indirect offset (x.l), (x.s), etc.
         if(offsetStr.StartsWith("(", StringComparison.Ordinal) && offsetStr.EndsWith(")", StringComparison.Ordinal))
@@ -632,10 +626,8 @@ internal static class MagicFileParser
                     break;
 
                 case MagicTypeKind.Regex:
-                    // Decode C-style escape sequences in regex pattern
-                    byte[] decodedRegexBytes = DecodeStringLiteral(valueStr);
-                    entry.RegexPattern       = Encoding.Latin1.GetString(decodedRegexBytes);
-                    entry.ComparisonBytes    = decodedRegexBytes;
+                    entry.RegexPattern    = valueStr;
+                    entry.ComparisonBytes = Encoding.UTF8.GetBytes(valueStr);
 
                     break;
 
@@ -790,11 +782,9 @@ internal static class MagicFileParser
                             }
                         }
 
-                        // Not recognized: in magic file format, backslash before any character
-                        // just escapes it for the parser (e.g. \^ is how you write a literal caret
-                        // in the magic file). We skip the backslash and use the character directly.
-                        result.Add((byte)nextChar);
-                        i += 2;
+                        // Not recognized, keep the backslash
+                        result.Add((byte)str[i]);
+                        i++;
 
                         break;
                 }

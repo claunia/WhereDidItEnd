@@ -23,5 +23,4 @@ public sealed record MagicOffset(MagicOffsetKind Kind, long Value)
     public MagicEndian IndirectEndian     { get; init; } = MagicEndian.Native;
     public char?       IndirectSizeChar   { get; init; } // b/s/l/q/B/S/L/Q for indirect offsets
     public long        IndirectAdjustment { get; init; } // +/- adjustment for indirect offsets
-    public bool        IsEoffsetRelative  { get; init; } = false; // true for & offsets (relative to end), false for > offsets (relative to start)
 }

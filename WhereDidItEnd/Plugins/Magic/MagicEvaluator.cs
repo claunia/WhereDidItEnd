@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using WhereDidItEnd.Services;
 
 namespace WhereDidItEnd.Plugins.Magic;
 
@@ -67,7 +66,7 @@ public sealed class MagicEvaluator
 
     private MatchState? EvaluateChain(MagicEntry[] entries,        byte[] buffer, long fileLength, long baseOffset,
                                       ref int      recursionDepth, long   parentEoffset, bool combineSiblings = false,
-                                      bool         flipEndian = false, long parentMatchOffset = 0)
+                                      bool         flipEndian = false)
     {
         if(recursionDepth > MaxRecursionDepth) return null;
 
@@ -109,17 +108,7 @@ public sealed class MagicEvaluator
                     break;
 
                 case MagicOffsetKind.RelativeToPreviousMatch:
-                    // Relative offsets can be relative to the START of parent match (>N) or END (eoffset, &N)
-                    if(entry.Offset.IsEoffsetRelative)
-                    {
-                        // &N: relative to end of parent match
-                        actualOffset = parentEoffset + entry.Offset.Value;
-                    }
-                    else
-                    {
-                        // >N: relative to start of parent match
-                        actualOffset = parentMatchOffset + entry.Offset.Value;
-                    }
+                    actualOffset = parentEoffset + entry.Offset.Value;
 
                     break;
 
@@ -333,8 +322,7 @@ public sealed class MagicEvaluator
                                                                ref recursionDepth,
                                                                eoffset,
                                                                true,
-                                                               flipEndian,
-                                                               state.MatchOffset);
+                                                               flipEndian);
 
                     if(childrenResult != null)
                     {
@@ -779,7 +767,6 @@ public sealed class MagicEvaluator
 
                 if(BytesEqual(fileBytes, pattern, entry.Type.StringFlags))
                 {
-
                     state.MatchLength = pattern.Length;
                     state.MatchOffset = i;
                     state.Description = FormatMessage(entry.MessageTemplate, "");
@@ -796,11 +783,7 @@ public sealed class MagicEvaluator
 
     private bool TryMatchRegex(MagicEntry entry, byte[] buffer, long fileLength, long offset, MatchState state)
     {
-        if(entry.RegexPattern == null)
-        {
-            return false;
-        }
-
+        if(entry.RegexPattern == null) return false;
 
         // Lazy-compile regex
         if(entry.CompiledRegex == null)
@@ -810,7 +793,7 @@ public sealed class MagicEvaluator
                 RegexOptions options = ParseRegexOptions(entry.Type.RegexFlags);
                 entry.CompiledRegex = new Regex(entry.RegexPattern, options);
             }
-            catch (Exception ex)
+            catch
             {
                 return false;
             }
