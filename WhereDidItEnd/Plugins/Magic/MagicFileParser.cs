@@ -626,8 +626,11 @@ internal static class MagicFileParser
                     break;
 
                 case MagicTypeKind.Regex:
-                    entry.RegexPattern    = valueStr;
-                    entry.ComparisonBytes = Encoding.UTF8.GetBytes(valueStr);
+                    // Decode C-style escapes (e.g. \^ -> ^, \. -> ., \\ -> \) so the
+                    // resulting pattern matches libmagic's regex semantics.
+                    byte[] decodedRegexBytes = DecodeStringLiteral(valueStr);
+                    entry.RegexPattern       = Encoding.Latin1.GetString(decodedRegexBytes);
+                    entry.ComparisonBytes    = decodedRegexBytes;
 
                     break;
 
