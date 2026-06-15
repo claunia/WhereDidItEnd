@@ -257,6 +257,8 @@ public sealed class MagicEvaluator
 
                             state.MimeType    = namedRuleMessage?.MimeType ?? useResult?.MimeType;
                             state.Extensions  = namedRuleMessage?.Extensions ?? useResult?.Extensions;
+                            state.MatchOffset = actualOffset;
+                            state.MatchLength = 0;
                             matched           = true;
                         }
                     }
@@ -305,6 +307,8 @@ public sealed class MagicEvaluator
                     // children using '&'-relative offsets.
                     matched           = true;
                     state.Description = FormatMessage(entry.MessageTemplate, null);
+                    if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+                    if(entry.Extensions != null) state.Extensions = entry.Extensions;
                     state.MatchOffset = actualOffset;
                     state.MatchLength = 0;
 
@@ -316,6 +320,8 @@ public sealed class MagicEvaluator
                     // siblings that follow it rather than setting it.
                     matched           = true;
                     state.Description = FormatMessage(entry.MessageTemplate, null);
+                    if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+                    if(entry.Extensions != null) state.Extensions = entry.Extensions;
                     state.MatchOffset = actualOffset;
                     state.MatchLength = 0;
 
@@ -519,6 +525,8 @@ public sealed class MagicEvaluator
 
                    MagicTypeKind.Der => TryMatchDer(entry, stream, offset, state),
 
+                   MagicTypeKind.Offset => TryMatchOffset(entry, offset, state),
+
                    _ => false
                };
     }
@@ -604,6 +612,59 @@ public sealed class MagicEvaluator
         }
 
         return matches;
+    }
+
+    /// <summary>
+    ///     The "offset" pseudo-type: compares this entry's own resolved absolute
+    ///     file offset (optionally reduced by "%N"/"&amp;N" suffixes) against the
+    ///     operand, without reading any bytes. Used by libmagic to branch on
+    ///     alignment (e.g. "offset%0x10 0x0").
+    /// </summary>
+    private bool TryMatchOffset(MagicEntry entry, long offset, MatchState state)
+    {
+        long value = offset;
+
+        if(entry.Type.Mask.HasValue) value &= (long)entry.Type.Mask.Value;
+        if(entry.Type.NumericDivisor is long divisor && divisor != 0) value /= divisor;
+        if(entry.Type.NumericModulo is long modulo   && modulo  != 0) value %= modulo;
+
+        value += entry.Type.TypeAdjustment;
+
+        state.MatchOffset = offset;
+        state.MatchLength = 0;
+
+        if(entry.Operator == MagicOperator.Always)
+        {
+            state.Description = FormatMessage(entry.MessageTemplate, value);
+            if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+            if(entry.Extensions != null) state.Extensions = entry.Extensions;
+
+            return true;
+        }
+
+        if(entry.ComparisonNumeric == null) return false;
+
+        long offsetCompareValue = entry.ComparisonNumeric.Value;
+
+        bool offsetMatches = entry.Operator switch
+                              {
+                                  MagicOperator.Equal      => value                          == offsetCompareValue,
+                                  MagicOperator.NotEqual   => value                          != offsetCompareValue,
+                                  MagicOperator.Less       => value                          < offsetCompareValue,
+                                  MagicOperator.Greater    => value                          > offsetCompareValue,
+                                  MagicOperator.AndAllBits => (value & offsetCompareValue)   == offsetCompareValue,
+                                  MagicOperator.XorAnyBits => (value ^ offsetCompareValue)   != 0,
+                                  _                        => false
+                              };
+
+        if(offsetMatches)
+        {
+            state.Description = FormatMessage(entry.MessageTemplate, value);
+            if(entry.MimeType   != null) state.MimeType   = entry.MimeType;
+            if(entry.Extensions != null) state.Extensions = entry.Extensions;
+        }
+
+        return offsetMatches;
     }
 
     private bool TryMatchFloat(MagicEntry entry, Stream stream, long offset, MatchState state, bool flipEndian = false)

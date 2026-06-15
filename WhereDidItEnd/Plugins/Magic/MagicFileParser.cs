@@ -387,7 +387,7 @@ internal static class MagicFileParser
         // Numeric modulo suffix: TYPE%N (e.g. ubyte%10)
         int pctIdx = typeStr.IndexOf('%');
 
-        if(pctIdx > 0 && long.TryParse(typeStr[(pctIdx + 1)..], out long modVal))
+        if(pctIdx > 0 && TryParseNumeric(typeStr[(pctIdx + 1)..], out long modVal))
         {
             modulo  = modVal;
             typeStr = typeStr[..pctIdx];
@@ -399,13 +399,13 @@ internal static class MagicFileParser
         int minusIdx = typeStr.LastIndexOf('-');
         int adjIdx   = -1;
 
-        if(plusIdx > 0 && long.TryParse(typeStr[(plusIdx + 1)..], out long adjVal))
+        if(plusIdx > 0 && TryParseNumeric(typeStr[(plusIdx + 1)..], out long adjVal))
         {
             adjustment = adjVal;
             typeStr    = typeStr[..plusIdx];
             adjIdx     = plusIdx;
         }
-        else if(minusIdx > 0 && long.TryParse(typeStr[(minusIdx + 1)..], out long negAdjVal))
+        else if(minusIdx > 0 && TryParseNumeric(typeStr[(minusIdx + 1)..], out long negAdjVal))
         {
             adjustment = -negAdjVal;
             typeStr    = typeStr[..minusIdx];
@@ -449,6 +449,7 @@ internal static class MagicFileParser
                                  "guid"       => MagicTypeKind.Guid,
                                  "der"        => MagicTypeKind.Der,
                                  "indirect"   => MagicTypeKind.Indirect,
+                                 "offset"     => MagicTypeKind.Offset,
                                  _            => MagicTypeKind.Unknown
                              };
 
@@ -464,7 +465,8 @@ internal static class MagicFileParser
                               or MagicTypeKind.MsDosDate
                               or MagicTypeKind.MsDosTime
                               or MagicTypeKind.Float
-                              or MagicTypeKind.Double;
+                              or MagicTypeKind.Double
+                              or MagicTypeKind.Offset;
 
         // Parse flags if present
         if(!string.IsNullOrEmpty(flagsStr))
@@ -682,6 +684,7 @@ internal static class MagicFileParser
                 case MagicTypeKind.QWDate:
                 case MagicTypeKind.MsDosDate:
                 case MagicTypeKind.MsDosTime:
+                case MagicTypeKind.Offset:
                     long numericValue = ParseNumeric(valueStr);
 
                     // Match libmagic's file_signextend: for signed types, the parsed literal
@@ -898,6 +901,28 @@ internal static class MagicFileParser
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>
+    ///     Like <see cref="ParseNumeric"/> but returns false instead of throwing for
+    ///     non-numeric input (e.g. when probing whether a "TYPE%X"/"TYPE+X" suffix is
+    ///     actually a numeric modulo/adjustment). Accepts the same hex/octal/decimal
+    ///     forms (e.g. "0x10").
+    /// </summary>
+    private static bool TryParseNumeric(string str, out long value)
+    {
+        try
+        {
+            value = ParseNumeric(str);
+
+            return true;
+        }
+        catch
+        {
+            value = 0;
+
+            return false;
         }
     }
 

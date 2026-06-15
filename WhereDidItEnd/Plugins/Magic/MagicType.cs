@@ -43,6 +43,13 @@ public enum MagicTypeKind
     Der,
     Indirect,
 
+    /// <summary>
+    ///     The "offset" pseudo-type: compares the current absolute file offset of
+    ///     this entry (optionally masked/modulo'd) against the operand, without
+    ///     reading any bytes from the file.
+    /// </summary>
+    Offset,
+
     // Special keywords
     Name,    // For name definitions (subroutine definition)
     Use,     // For use references (call subroutine)
