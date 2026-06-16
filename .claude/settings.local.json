@@ -21,7 +21,11 @@
       "Read(//tmp/**)",
       "Bash(csc -target:exe test_tru64_coff.cs)",
       "Bash(dotnet test_tru64_coff.exe)",
-      "Bash(grep -i \"\\\\.cs$\")"
+      "Bash(grep -i \"\\\\.cs$\")",
+      "WebFetch(domain:github.com)",
+      "Bash(gh api *)",
+      "Bash(curl -s \"https://api.github.com/repos/bluewaysw/pcgeos/git/trees/master?recursive=1\")",
+      "Bash(python3 -c ' *)"
     ]
   },
   "worktree": {
