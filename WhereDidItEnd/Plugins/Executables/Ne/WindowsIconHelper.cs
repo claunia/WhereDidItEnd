@@ -41,7 +41,7 @@ static class WindowsIconHelper
 
         if(rtIcon.name == null || rtIcon.resources == null || rtIcon.resources.Length == 0) return (null, null);
 
-        (byte[] icon, ushort iconId)? bestIcon = FindBestIcon(rtGroupIcon, rtIcon);
+        (byte[] icon, ushort iconId)? bestIcon = GetFirstIcon(rtGroupIcon, rtIcon);
 
         if(bestIcon == null) return (null, null);
 
@@ -51,13 +51,16 @@ static class WindowsIconHelper
         return (thumbnail, icon);
     }
 
-    static (byte[] icon, ushort iconId)? FindBestIcon(NE.ResourceType rtGroupIcon, NE.ResourceType rtIcon)
+    static (byte[] icon, ushort iconId)? GetFirstIcon(NE.ResourceType rtGroupIcon, NE.ResourceType rtIcon)
     {
         if(rtGroupIcon.resources == null || rtGroupIcon.resources.Length == 0) return null;
 
         NE.Resource firstGroupIcon = rtGroupIcon.resources[0];
 
-        if(firstGroupIcon.data == null || firstGroupIcon.data.Length < Marshal.SizeOf(typeof(GrpIconDir))) return null;
+        int headerSize = Marshal.SizeOf(typeof(GrpIconDir));
+        int entrySize  = Marshal.SizeOf(typeof(GrpIconDirEntry));
+
+        if(firstGroupIcon.data == null || firstGroupIcon.data.Length < headerSize + entrySize) return null;
 
         IntPtr ptr = Marshal.AllocHGlobal(firstGroupIcon.data.Length);
 
@@ -65,33 +68,10 @@ static class WindowsIconHelper
         {
             Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
 
-            var grpDir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
+            var firstEntry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize),
+                                                                     typeof(GrpIconDirEntry));
 
-            int             entrySize = Marshal.SizeOf(typeof(GrpIconDirEntry));
-            GrpIconDirEntry bestEntry = default;
-            var             bestSize  = 0;
-
-            for(var i = 0; i < grpDir.count; i++)
-            {
-                int offset = Marshal.SizeOf(typeof(GrpIconDir)) + i * entrySize;
-
-                if(offset + entrySize > firstGroupIcon.data.Length) break;
-
-                var entry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + offset),
-                                                                    typeof(GrpIconDirEntry));
-
-                int size = entry.width * entry.height;
-
-                if(size > bestSize)
-                {
-                    bestSize  = size;
-                    bestEntry = entry;
-                }
-            }
-
-            if(bestSize == 0) return null;
-
-            NE.Resource iconNode = rtIcon.resources.FirstOrDefault(c => c.id == bestEntry.id);
+            NE.Resource iconNode = rtIcon.resources.FirstOrDefault(c => c.id == firstEntry.id);
 
             if(iconNode.data == null) return null;
 
@@ -99,7 +79,7 @@ static class WindowsIconHelper
 
             if(iconData == null) return null;
 
-            return (iconData, bestEntry.id);
+            return (iconData, firstEntry.id);
         }
         finally
         {
