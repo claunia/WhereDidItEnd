@@ -7,7 +7,7 @@ namespace WhereDidItEnd.Tests;
 
 public class MzPluginTests
 {
-    private const string TestFilesRoot = "WhereDidItEnd.Tests/files/executable/mz";
+    private const string TestFilesRoot = "../../../../WhereDidItEnd.Tests/files/executable/mz";
 
     private readonly MzPlugin _plugin = new();
 

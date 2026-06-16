@@ -7,7 +7,7 @@ namespace WhereDidItEnd.Tests;
 
 public class CoffPluginTests
 {
-    private const string TestFilesRoot = "WhereDidItEnd.Tests/files/executable/coff";
+    private const string TestFilesRoot = "../../../../WhereDidItEnd.Tests/files/executable/coff";
 
     private readonly CoffPlugin _plugin = new();
 
