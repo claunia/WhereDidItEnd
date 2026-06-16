@@ -17,7 +17,9 @@ public sealed class PluginService
                                        Action<string> setType, Action<string> setMimeType, Action<string, EXIF> setExif,
                                        CancellationToken cancellationToken)
     {
-        IReadOnlyList<IPlugin> plugins = PluginRegistry.GetAllPlugins();
+        IReadOnlyList<IPlugin> plugins         = PluginRegistry.GetAllPlugins();
+        string?                currentType     = null;
+        string?                currentMimeType = null;
 
         foreach(IPlugin plugin in plugins)
         {
@@ -33,9 +35,17 @@ public sealed class PluginService
 
                 if(!string.IsNullOrEmpty(result.Information)) setInformation(result.Information);
 
-                if(!string.IsNullOrEmpty(result.Type)) setType(result.Type);
+                if(!string.IsNullOrEmpty(result.Type) && string.IsNullOrEmpty(currentType))
+                {
+                    setType(result.Type);
+                    currentType = result.Type;
+                }
 
-                if(!string.IsNullOrEmpty(result.MimeType)) setMimeType(result.MimeType);
+                if(!string.IsNullOrEmpty(result.MimeType) && string.IsNullOrEmpty(currentMimeType))
+                {
+                    setMimeType(result.MimeType);
+                    currentMimeType = result.MimeType;
+                }
 
                 if(result.Exif is not null) setExif(plugin.Name, result.Exif);
             }
