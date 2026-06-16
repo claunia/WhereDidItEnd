@@ -72,7 +72,7 @@ public partial class COFF
         };
     }
 
-    static Shared.Architecture MachineTypeToArchitecture(MachineTypes machine)
+    internal static Shared.Architecture MachineTypeToArchitecture(MachineTypes machine)
     {
         return machine switch
         {

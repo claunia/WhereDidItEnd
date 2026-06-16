@@ -30,7 +30,7 @@ namespace WhereDidItEnd.Plugins.Executables.Coff;
 
 public partial class COFF
 {
-    static string GetInfo(COFFHeader header)
+    internal static string GetInfo(COFFHeader header)
     {
         DateTime epoch = new DateTime(1970, 1, 1);
         StringBuilder sb = new StringBuilder();

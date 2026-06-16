@@ -56,4 +56,31 @@ public partial class COFF
         public uint baseOfCode;
         public uint baseOfData;
     }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    public struct SectionHeader
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 8)]
+        public string name;
+        public uint virtualSize;
+        public uint virtualAddress;
+        public uint sizeOfRawData;
+        public uint pointerToRawData;
+        public uint pointerToRelocations;
+        public uint pointerToLineNumbers;
+        public ushort numberOfRelocations;
+        public ushort numberOfLineNumbers;
+        public SectionFlags characteristics;
+    }
+
+    [Flags]
+    public enum SectionFlags : uint
+    {
+        IMAGE_SCN_CNT_CODE               = 0x00000020,
+        IMAGE_SCN_CNT_INITIALIZED_DATA   = 0x00000040,
+        IMAGE_SCN_CNT_UNINITIALIZED_DATA = 0x00000080,
+        IMAGE_SCN_MEM_EXECUTE            = 0x20000000,
+        IMAGE_SCN_MEM_READ               = 0x40000000,
+        IMAGE_SCN_MEM_WRITE              = 0x80000000,
+    }
 }
