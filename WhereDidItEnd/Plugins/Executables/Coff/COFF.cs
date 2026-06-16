@@ -150,18 +150,18 @@ public partial class COFF
 
     static bool IsValidCOFFHeader(COFFHeader header, bool isBigEndian)
     {
-        // For files without optional headers (opthdrsize == 0), validate by machine type and structure
-        if(header.optionalHeaderSize == 0)
+        // For files without optional headers (sizeOfOptionalHeader == 0), validate by machine type and structure
+        if(header.sizeOfOptionalHeader == 0)
         {
             // Check if machine type is valid (non-zero, not obviously garbage)
-            return header.machine != 0 && header.numSections > 0 && header.numSections < 0x1000;
+            return header.machine != 0 && header.numberOfSections > 0 && header.numberOfSections < 0x1000;
         }
 
         // If we have an optional header but magic is 0, still might be valid ECOFF
-        if(header.optionalHeader.magic == 0 && header.optionalHeaderSize > 0)
+        if(header.optionalHeader.magic == 0 && header.sizeOfOptionalHeader > 0)
         {
             // Could be ECOFF or other variant with unusual magic
-            return header.machine != 0 && header.numSections > 0 && header.numSections < 0x1000;
+            return header.machine != 0 && header.numberOfSections > 0 && header.numberOfSections < 0x1000;
         }
 
         return false;
