@@ -25,5 +25,5 @@ namespace WhereDidItEnd.Plugins.Executables.Lx;
 
 public partial class LX
 {
-    const ushort SIGNATURE = 0x584C; // "LX"
+    const ushort SIGNATURE   = 0x584C; // "LX"
 }

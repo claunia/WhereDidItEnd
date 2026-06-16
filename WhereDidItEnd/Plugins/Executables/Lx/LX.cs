@@ -125,7 +125,7 @@ public partial class LX
 
                 break;
             case TargetOS.Windows:
-            case TargetOS.Win32:
+            case TargetOS.Windows386:
             case TargetOS.Unknown:
                 reqOs.Name = "Windows";
 
@@ -249,18 +249,22 @@ public partial class LX
                 continue;
             }
 
-            var shift = (int)Header.page_off_shift;
+            int shift = (int)Header.page_off_shift;
 
             if(objectPageTableEntries[objectTableEntries[i].PageTableIndex - 1]
               .Flags.HasFlag(PageTableAttributes.IteratedDataPage))
+            {
                 sections[i].Offset =
                     (objectPageTableEntries[objectTableEntries[i].PageTableIndex - 1].PageDataOffset << shift) +
                     Header.obj_iter_pages_off;
+            }
             else if(objectPageTableEntries[objectTableEntries[i].PageTableIndex - 1]
                    .Flags.HasFlag(PageTableAttributes.LegalPhysicalPage))
+            {
                 sections[i].Offset =
                     (objectPageTableEntries[objectTableEntries[i].PageTableIndex - 1].PageDataOffset << shift) +
                     Header.data_pages_off;
+            }
             else
                 sections[i].Offset = 0;
 
@@ -321,7 +325,8 @@ public partial class LX
 
         for(var i = 0; i < resources.Length; i++)
         {
-            os2Resources.TryGetValue(resources[i].type, out List<NE.Resource>? thisResourceType);
+            var resType = (ResourceTypes)resources[i].type;
+            os2Resources.TryGetValue(resType, out List<NE.Resource>? thisResourceType);
             thisResourceType ??= new List<NE.Resource>();
 
             if(resources[i].obj_no > 0 && resources[i].obj_no <= sections.Length)
@@ -340,7 +345,7 @@ public partial class LX
                 BaseStream.Read(thisResource.data, 0, thisResource.data.Length);
 
                 thisResourceType.Add(thisResource);
-                os2Resources[resources[i].type] = thisResourceType;
+                os2Resources[resType] = thisResourceType;
             }
         }
 

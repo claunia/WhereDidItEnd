@@ -58,17 +58,17 @@ public partial class LX
 
     public enum TargetOS : ushort
     {
-        Unknown = 0,
-        OS2     = 1,
-        Windows = 2,
-        DOS     = 3,
-        Win32   = 4,
-        NT      = 0x20,
-        Posix   = 0x21
+        Unknown    = 0,
+        OS2        = 1,
+        Windows    = 2,
+        DOS        = 3,
+        Windows386 = 4,
+        NT         = 0x20,
+        Posix      = 0x21
     }
 
     [Flags]
-    enum ObjectFlags
+    enum ObjectFlags : ushort
     {
         Readable             = 0x0001,
         Writable             = 0x0002,

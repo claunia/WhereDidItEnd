@@ -22,7 +22,6 @@
 // THE SOFTWARE.
 
 using System.Runtime.InteropServices;
-using WhereDidItEnd.Plugins.Executables.Ne;
 
 namespace WhereDidItEnd.Plugins.Executables.Lx;
 
@@ -34,8 +33,7 @@ public partial class LX
         public ushort      signature;
         public byte        byte_order;
         public byte        word_order;
-        public ushort      format_minor;
-        public ushort      format_major;
+        public uint        format_level;
         public CpuType     cpu_type;
         public TargetOS    os_type;
         public ushort      module_minor;
@@ -58,7 +56,7 @@ public partial class LX
         public uint        obj_iter_pages_off;
         public uint        resource_table_off;
         public uint        resource_entries;
-        public ushort      resident_names_off;
+        public uint        resident_names_off;
         public uint        entry_table_off;
         public uint        directives_off;
         public uint        directives_no;
@@ -94,8 +92,10 @@ public partial class LX
         public uint        VirtualSize;
         public uint        RelocationBaseAddress;
         public ObjectFlags ObjectFlags;
+        public ushort      _reserved0;       // padding; aligns PageTableIndex to offset 0Ch per spec
         public uint        PageTableIndex;
         public uint        PageTableEntries;
+        public uint        Reserved;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 2)]
@@ -107,20 +107,12 @@ public partial class LX
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 2)]
-    struct ObjectPageTableEntry16
-    {
-        public ushort                High;
-        public byte                  Low;
-        public PageTableAttributes16 Flags;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 2)]
     struct ResourceTableEntry
     {
-        public ResourceTypes type;
-        public ushort        id;
-        public uint          size;
-        public ushort        obj_no;
-        public uint          offset;
+        public ushort type;
+        public ushort id;
+        public uint   size;
+        public ushort obj_no;
+        public uint   offset;
     }
 }

@@ -57,9 +57,9 @@ public partial class LX
 
                     break;
                 case TargetOS.Windows:
-                case TargetOS.Win32:
+                case TargetOS.Windows386:
                 case TargetOS.Unknown:
-                    if(Header.os_type == TargetOS.Win32)
+                    if(Header.os_type == TargetOS.Windows386)
                         sb.AppendLine("\t32-bit Windows application");
                     else
                         sb.AppendLine("\t16-bit Windows application");
@@ -82,7 +82,7 @@ public partial class LX
 
             sb.AppendLine($"\tByte ordering: {(Header.byte_order == 1 ? "Big-endian" : "Little-Endian")}");
             sb.AppendLine($"\tWord ordering: {(Header.word_order == 1 ? "Big-endian" : "Little-Endian")}");
-            sb.AppendLine($"\tFormat level: {Header.format_major}.{Header.format_minor}");
+            sb.AppendLine($"\tFormat level: {Header.format_level}");
             sb.AppendLine($"\tExecutable version: {Header.module_major}.{Header.module_minor}");
 
             string cpuString = Header.cpu_type switch

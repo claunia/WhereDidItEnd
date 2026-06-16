@@ -106,7 +106,7 @@ public sealed class LxPlugin : IPlugin
                                   $"LX {moduleType} (OS/2 Presentation Manager)",
                               LX.TargetOS.OS2     => $"LX {moduleType} (OS/2 console)",
                               LX.TargetOS.Windows => $"LX {moduleType} (Windows 16-bit)",
-                              LX.TargetOS.Win32   => $"LX {moduleType} (Windows 32-bit)",
+                              LX.TargetOS.Windows386 => $"LX {moduleType} (Windows 386)",
                               LX.TargetOS.DOS     => $"LX {moduleType} (DOS)",
                               _                   => $"LX {moduleType} (Unknown OS)"
                           };
