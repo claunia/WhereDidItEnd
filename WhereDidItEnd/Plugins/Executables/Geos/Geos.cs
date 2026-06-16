@@ -357,9 +357,244 @@ public partial class Geos
         if(bitsPerPixel == 0)
             return null;
 
-        // For now, return a simple indicator that we found an icon
-        // Full bitmap decompression would require PackBits decompression
-        return new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }; // JPEG SOI marker as placeholder
+        int pixelDataOffset = offset + 6;
+        byte[]? paletteData = null;
+
+        // Handle palette if present
+        if((bitmap.type & BMT_PALETTE) != 0)
+        {
+            // Palette is embedded; skip it for now (would need proper parsing)
+            return null;
+        }
+
+        // Skip mask if present
+        if((bitmap.type & BMT_MASK) != 0)
+        {
+            // Mask scan lines precede color data (1 bpp, word-aligned)
+            int maskBytesPerScan = (bitmap.width + 7) / 8;
+            maskBytesPerScan = (maskBytesPerScan + 1) & ~1; // word-align
+            pixelDataOffset += maskBytesPerScan * bitmap.height;
+        }
+
+        try
+        {
+            // Decode based on format
+            byte[] pixelData = DecodeBitmap(data, pixelDataOffset, bitmap, size - (pixelDataOffset - offset));
+            if(pixelData == null)
+                return null;
+
+            // Convert to RGBA and create image
+            return BitmapToRgbaPng(pixelData, bitmap, paletteData);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    byte[]? DecodeBitmap(byte[] data, int offset, Bitmap bitmap, int availableSize)
+    {
+        if(offset >= data.Length)
+            return null;
+
+        int bytesPerPixel = bitmap.type switch
+        {
+            var x when (x & BMT_FORMAT_MASK) == (byte)BMFormat.BMF_MONO => 1,
+            var x when (x & BMT_FORMAT_MASK) == (byte)BMFormat.BMF_4BIT => 4,
+            var x when (x & BMT_FORMAT_MASK) == (byte)BMFormat.BMF_8BIT => 8,
+            var x when (x & BMT_FORMAT_MASK) == (byte)BMFormat.BMF_24BIT => 24,
+            _ => 0
+        };
+
+        if(bytesPerPixel == 0)
+            return null;
+
+        int scanLineBytes = (bitmap.width * bytesPerPixel + 7) / 8;
+        scanLineBytes = (scanLineBytes + 1) & ~1; // word-align
+
+        byte[] result = new byte[scanLineBytes * bitmap.height];
+
+        if((bitmap.compact & 0x7F) == BMC_UNCOMPACTED)
+        {
+            // Raw uncompressed data
+            int copySize = Math.Min(availableSize, result.Length);
+            if(offset + copySize > data.Length)
+                copySize = data.Length - offset;
+            if(copySize > 0)
+                Array.Copy(data, offset, result, 0, copySize);
+            return result;
+        }
+        else if((bitmap.compact & 0x7F) == BMC_PACKBITS)
+        {
+            // PackBits RLE decompression
+            return DecompressPackBits(data, offset, availableSize, result.Length);
+        }
+        else if((bitmap.compact & 0x7F) == BMC_LZG)
+        {
+            // LZG compression - skip for now
+            return null;
+        }
+
+        return null;
+    }
+
+    byte[]? DecompressPackBits(byte[] data, int offset, int inputSize, int outputSize)
+    {
+        byte[] result = new byte[outputSize];
+        int outIdx = 0;
+        int inIdx = offset;
+        int endIdx = Math.Min(offset + inputSize, data.Length);
+
+        while(inIdx < endIdx && outIdx < outputSize)
+        {
+            byte header = data[inIdx++];
+
+            if((header & 0x80) == 0)
+            {
+                // Literal run
+                int count = (header & 0x7F) + 1;
+                for(int i = 0; i < count && inIdx < endIdx && outIdx < outputSize; i++)
+                {
+                    result[outIdx++] = data[inIdx++];
+                }
+            }
+            else
+            {
+                // Replicated run
+                int count = (256 - header) + 1;
+                if(inIdx >= endIdx)
+                    break;
+                byte value = data[inIdx++];
+                for(int i = 0; i < count && outIdx < outputSize; i++)
+                {
+                    result[outIdx++] = value;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    byte[]? BitmapToRgbaPng(byte[] pixelData, Bitmap bitmap, byte[]? palette)
+    {
+        try
+        {
+            var bmFormat = (BMFormat)(bitmap.type & BMT_FORMAT_MASK);
+            int width = bitmap.width;
+            int height = bitmap.height;
+
+            // Convert to 24-bit RGB format for ImageMagick
+            byte[] rgbData = new byte[width * height * 3];
+
+            int scanLineBytes = (width * (bmFormat switch
+            {
+                BMFormat.BMF_MONO => 1,
+                BMFormat.BMF_4BIT => 4,
+                BMFormat.BMF_8BIT => 8,
+                BMFormat.BMF_24BIT => 24,
+                _ => 8
+            }) + 7) / 8;
+            scanLineBytes = (scanLineBytes + 1) & ~1;
+
+            for(int y = 0; y < height; y++)
+            {
+                int scanOffset = y * scanLineBytes;
+                int rgbRowOffset = y * width * 3;
+
+                switch(bmFormat)
+                {
+                    case BMFormat.BMF_MONO:
+                        for(int x = 0; x < width; x++)
+                        {
+                            int byteIdx = scanOffset + (x / 8);
+                            int bitIdx = 7 - (x % 8);
+                            bool isSet = (pixelData[byteIdx] & (1 << bitIdx)) != 0;
+                            byte val = isSet ? (byte)0 : (byte)255;
+                            int rgbIdx = rgbRowOffset + x * 3;
+                            rgbData[rgbIdx] = val;
+                            rgbData[rgbIdx + 1] = val;
+                            rgbData[rgbIdx + 2] = val;
+                        }
+                        break;
+
+                    case BMFormat.BMF_4BIT:
+                        for(int x = 0; x < width; x++)
+                        {
+                            int byteIdx = scanOffset + (x / 2);
+                            int nibble = (pixelData[byteIdx] >> ((1 - (x % 2)) * 4)) & 0x0F;
+                            var (r, g, b) = GetVgaColor(nibble);
+                            int rgbIdx = rgbRowOffset + x * 3;
+                            rgbData[rgbIdx] = r;
+                            rgbData[rgbIdx + 1] = g;
+                            rgbData[rgbIdx + 2] = b;
+                        }
+                        break;
+
+                    case BMFormat.BMF_8BIT:
+                        for(int x = 0; x < width; x++)
+                        {
+                            int byteIdx = scanOffset + x;
+                            byte paletteIdx = pixelData[byteIdx];
+                            var (r, g, b) = palette != null && paletteIdx * 3 + 2 < palette.Length
+                                ? ((byte)palette[paletteIdx * 3], (byte)palette[paletteIdx * 3 + 1], (byte)palette[paletteIdx * 3 + 2])
+                                : GetVgaColor(paletteIdx & 0x0F);
+                            int rgbIdx = rgbRowOffset + x * 3;
+                            rgbData[rgbIdx] = r;
+                            rgbData[rgbIdx + 1] = g;
+                            rgbData[rgbIdx + 2] = b;
+                        }
+                        break;
+
+                    case BMFormat.BMF_24BIT:
+                        for(int x = 0; x < width; x++)
+                        {
+                            int byteIdx = scanOffset + (x * 3);
+                            int rgbIdx = rgbRowOffset + x * 3;
+                            if(byteIdx + 2 < pixelData.Length)
+                            {
+                                rgbData[rgbIdx] = pixelData[byteIdx];
+                                rgbData[rgbIdx + 1] = pixelData[byteIdx + 1];
+                                rgbData[rgbIdx + 2] = pixelData[byteIdx + 2];
+                            }
+                        }
+                        break;
+                }
+            }
+
+            // Create ImageMagick image from raw data
+            using var image = new ImageMagick.MagickImage(rgbData, new ImageMagick.PixelReadSettings((uint)width, (uint)height, ImageMagick.StorageType.Char, "RGB"));
+            image.Format = ImageMagick.MagickFormat.Png;
+            return image.ToByteArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    (byte r, byte g, byte b) GetVgaColor(int idx)
+    {
+        // Standard VGA 16-color palette
+        return idx switch
+        {
+            0 => (0, 0, 0),              // Black
+            1 => (0, 0, 170),            // Blue
+            2 => (0, 170, 0),            // Green
+            3 => (0, 170, 170),          // Cyan
+            4 => (170, 0, 0),            // Red
+            5 => (170, 0, 170),          // Magenta
+            6 => (170, 85, 0),           // Brown
+            7 => (170, 170, 170),        // Light Gray
+            8 => (85, 85, 85),           // Dark Gray
+            9 => (85, 85, 255),          // Light Blue
+            10 => (85, 255, 85),         // Light Green
+            11 => (85, 255, 255),        // Light Cyan
+            12 => (255, 85, 85),         // Light Red
+            13 => (255, 85, 255),        // Light Magenta
+            14 => (255, 255, 85),        // Yellow
+            15 => (255, 255, 255),       // White
+            _ => (0, 0, 0)
+        };
     }
 
     byte[] ResizeIcon(byte[] iconData, int maxSize)
