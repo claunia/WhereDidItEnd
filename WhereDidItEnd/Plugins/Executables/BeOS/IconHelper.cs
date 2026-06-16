@@ -134,6 +134,19 @@ public static class IconHelper
         }
     }
 
+    static byte[]? LoadAsset(string assetPath)
+    {
+        try
+        {
+            var uri = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
+            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+            using var ms     = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch { return null; }
+    }
+
     /// <summary>
     ///     Loads default BeOS icons from the Assets folder as a fallback
     /// </summary>
@@ -142,33 +155,9 @@ public static class IconHelper
     {
         try
         {
-            return await Task.Run(() =>
-                                  {
-                                      try
-                                      {
-                                          string assemblyPath =
-                                              Path.GetDirectoryName(typeof(IconHelper).Assembly.Location) ?? "";
-
-                                          string iconPath =
-                                              Path.Combine(assemblyPath, "Assets", "icons", "be.png");
-
-                                          string thumbnailPath =
-                                              Path.Combine(assemblyPath, "Assets", "thumbnails", "be.png");
-
-                                          byte[]? icon =
-                                              File.Exists(iconPath) ? File.ReadAllBytes(iconPath) : null;
-
-                                          byte[]? thumbnail =
-                                              File.Exists(thumbnailPath) ? File.ReadAllBytes(thumbnailPath) : null;
-
-                                          return (thumbnail, icon);
-                                      }
-                                      catch
-                                      {
-                                          return (null, null);
-                                      }
-                                  },
-                                  cancellationToken);
+            byte[]? icon      = LoadAsset("icons/be.png");
+            byte[]? thumbnail = LoadAsset("thumbnails/be.png");
+            return (thumbnail, icon);
         }
         catch
         {

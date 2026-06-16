@@ -78,8 +78,9 @@ namespace WhereDidItEnd.Plugins.Executables.Pe
 
                 return new PluginAnalysisResult(true, icon, thumbnail, pe.Information, BuildType(pe), GetMimeType(pe));
             }
-            catch
+            catch(Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"PePlugin error: {ex}");
                 return null;
             }
         }
@@ -101,17 +102,17 @@ namespace WhereDidItEnd.Plugins.Executables.Pe
             };
         }
 
-        static byte[] LoadFallbackIcon(string assetPath)
+        static byte[]? LoadFallbackIcon(string assetPath)
         {
             try
             {
-                string basePath = AppDomain.CurrentDomain.BaseDirectory;
-                string fullPath = Path.Combine(basePath, "Assets", assetPath);
-                if(File.Exists(fullPath))
-                    return File.ReadAllBytes(fullPath);
+                var uri = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
+                using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+                using var ms     = new MemoryStream();
+                stream.CopyTo(ms);
+                return ms.ToArray();
             }
-            catch { }
-            return null;
+            catch { return null; }
         }
     }
 }

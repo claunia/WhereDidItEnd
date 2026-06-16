@@ -95,35 +95,18 @@ public sealed class MzPlugin : IPlugin
 
             if(icon == null && mz.Type.StartsWith("DOS"))
             {
-                // Use default DOS icon for plain DOS executables without extracted icons
                 try
                 {
-                    string dosIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "dos.png");
-                    if(File.Exists(dosIconPath)) icon = await File.ReadAllBytesAsync(dosIconPath, cancellationToken);
+                    var uri = new Uri("avares://WhereDidItEnd/Assets/icons/dos.png");
+                    using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+                    using var ms     = new MemoryStream();
+                    await stream.CopyToAsync(ms, cancellationToken);
+                    icon = ms.ToArray();
                 }
-                catch
-                {
-                    // Continue without icon if loading fails
-                }
+                catch {}
             }
 
             byte[]? thumbnail = icon;
-
-            if(thumbnail == null && mz.Type.StartsWith("DOS"))
-            {
-                // Use default DOS thumbnail for plain DOS executables without extracted thumbnails
-                try
-                {
-                    string dosThumbnailPath = Path.Combine(AppContext.BaseDirectory, "Assets", "thumbnails", "dos.png");
-
-                    if(File.Exists(dosThumbnailPath))
-                        thumbnail = await File.ReadAllBytesAsync(dosThumbnailPath, cancellationToken);
-                }
-                catch
-                {
-                    // Continue without thumbnail if loading fails
-                }
-            }
 
             return new PluginAnalysisResult(true,
                                             icon,

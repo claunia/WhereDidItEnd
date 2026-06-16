@@ -61,12 +61,12 @@ public sealed class CoffPlugin : IPlugin
                 // Try to load DOS icon
                 try
                 {
-                    string dosIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "dos.png");
-                    if(File.Exists(dosIconPath))
-                    {
-                        icon = await File.ReadAllBytesAsync(dosIconPath, cancellationToken);
-                        thumbnail = icon;
-                    }
+                    var uri = new Uri("avares://WhereDidItEnd/Assets/icons/dos.png");
+                    using var stream    = Avalonia.Platform.AssetLoader.Open(uri);
+                    using var ms        = new MemoryStream();
+                    await stream.CopyToAsync(ms, cancellationToken);
+                    icon      = ms.ToArray();
+                    thumbnail = icon;
                 }
                 catch
                 {

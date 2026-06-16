@@ -83,8 +83,9 @@ public sealed class LxPlugin : IPlugin
 
             return new PluginAnalysisResult(true, icon, thumbnail, lx.Information, BuildType(lx), GetMimeType(lx));
         }
-        catch
+        catch(Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"LxPlugin error: {ex}");
             return null;
         }
     }
@@ -124,17 +125,16 @@ public sealed class LxPlugin : IPlugin
                };
     }
 
-    static byte[] LoadFallbackIcon(string assetPath)
+    static byte[]? LoadFallbackIcon(string assetPath)
     {
         try
         {
-            string basePath = AppDomain.CurrentDomain.BaseDirectory;
-            string fullPath = Path.Combine(basePath, "Assets", assetPath);
-
-            if(File.Exists(fullPath)) return File.ReadAllBytes(fullPath);
+            var uri = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
+            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+            using var ms     = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
         }
-        catch {}
-
-        return null;
+        catch { return null; }
     }
 }

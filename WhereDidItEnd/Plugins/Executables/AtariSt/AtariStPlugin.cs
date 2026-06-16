@@ -79,17 +79,16 @@ public sealed class AtariStPlugin : IPlugin
 
     static string GetMimeType(AtariSt atariSt) => "application/x-atari-st-executable";
 
-    static byte[] LoadFallbackIcon(string assetPath)
+    static byte[]? LoadFallbackIcon(string assetPath)
     {
         try
         {
-            string basePath = AppDomain.CurrentDomain.BaseDirectory;
-            string fullPath = Path.Combine(basePath, "Assets", assetPath);
-
-            if(File.Exists(fullPath)) return File.ReadAllBytes(fullPath);
+            var uri = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
+            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+            using var ms     = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
         }
-        catch {}
-
-        return null;
+        catch { return null; }
     }
 }
