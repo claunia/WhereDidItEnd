@@ -17,7 +17,11 @@
       "Bash(grep -E \"Plugin\\\\.cs$\")",
       "Bash(xargs basename -a)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "Bash(MAGIC_DEBUG=1 dotnet run -c Release)"
+      "Bash(MAGIC_DEBUG=1 dotnet run -c Release)",
+      "Read(//tmp/**)",
+      "Bash(csc -target:exe test_tru64_coff.cs)",
+      "Bash(dotnet test_tru64_coff.exe)",
+      "Bash(grep -i \"\\\\.cs$\")"
     ]
   },
   "worktree": {
