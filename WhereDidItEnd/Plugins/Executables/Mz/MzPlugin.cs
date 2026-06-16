@@ -44,6 +44,38 @@ public sealed class MzPlugin : IPlugin
             // MZ magic: 'M' (0x4D), 'Z' (0x5A)
             if(magic[0] != 0x4D || magic[1] != 0x5A) return null;
 
+            // Check for extended executable formats that inherit MZ header
+            // These should be handled by their respective plugins
+            using(FileStream fs = File.OpenRead(filePath))
+            {
+                if(fs.Length >= 0x3E)
+                {
+                    fs.Seek(0x3C, SeekOrigin.Begin);
+                    var offsetBytes = new byte[4];
+
+                    if(fs.Read(offsetBytes, 0, 4) == 4)
+                    {
+                        var extOffset = BitConverter.ToUInt32(offsetBytes, 0);
+
+                        if(extOffset > 0 && extOffset + 2 <= fs.Length)
+                        {
+                            fs.Seek(extOffset, SeekOrigin.Begin);
+                            var extMagic = new byte[2];
+
+                            if(fs.Read(extMagic, 0, 2) == 2)
+                            {
+                                // Skip if this is NE, LE, LX, or PE
+                                if(extMagic[0] == 0x4E && extMagic[1] == 0x45 || // NE
+                                   extMagic[0] == 0x4C && extMagic[1] == 0x45 || // LE
+                                   extMagic[0] == 0x4C && extMagic[1] == 0x58 || // LX
+                                   extMagic[0] == 0x50 && extMagic[1] == 0x45)   // PE
+                                    return null;
+                            }
+                        }
+                    }
+                }
+            }
+
             MZ? mz = await Task.Run(() =>
                                     {
                                         try
@@ -60,16 +92,14 @@ public sealed class MzPlugin : IPlugin
             if(mz == null || !mz.Recognized) return null;
 
             byte[]? icon = mz.IconPng;
+
             if(icon == null && mz.Type.StartsWith("DOS"))
             {
                 // Use default DOS icon for plain DOS executables without extracted icons
                 try
                 {
                     string dosIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "dos.png");
-                    if(File.Exists(dosIconPath))
-                    {
-                        icon = await File.ReadAllBytesAsync(dosIconPath, cancellationToken);
-                    }
+                    if(File.Exists(dosIconPath)) icon = await File.ReadAllBytesAsync(dosIconPath, cancellationToken);
                 }
                 catch
                 {
@@ -78,16 +108,16 @@ public sealed class MzPlugin : IPlugin
             }
 
             byte[]? thumbnail = icon;
+
             if(thumbnail == null && mz.Type.StartsWith("DOS"))
             {
                 // Use default DOS thumbnail for plain DOS executables without extracted thumbnails
                 try
                 {
                     string dosThumbnailPath = Path.Combine(AppContext.BaseDirectory, "Assets", "thumbnails", "dos.png");
+
                     if(File.Exists(dosThumbnailPath))
-                    {
                         thumbnail = await File.ReadAllBytesAsync(dosThumbnailPath, cancellationToken);
-                    }
                 }
                 catch
                 {
@@ -95,7 +125,11 @@ public sealed class MzPlugin : IPlugin
                 }
             }
 
-            return new PluginAnalysisResult(true, icon, thumbnail, BuildInformation(mz), BuildType(mz),
+            return new PluginAnalysisResult(true,
+                                            icon,
+                                            thumbnail,
+                                            BuildInformation(mz),
+                                            BuildType(mz),
                                             GetMimeType(mz));
         }
         catch
@@ -128,8 +162,7 @@ public sealed class MzPlugin : IPlugin
 
         if(mz.ResourceObjectRoots != null && mz.ResourceHeader.HasValue)
         {
-            parts.Add(
-                $"GEM Resources: {mz.ResourceObjectRoots.Length} tree(s), {mz.ResourceHeader.Value.rsh_nobs} object(s)");
+            parts.Add($"GEM Resources: {mz.ResourceObjectRoots.Length} tree(s), {mz.ResourceHeader.Value.rsh_nobs} object(s)");
         }
 
         if(!string.IsNullOrEmpty(mz.Information)) parts.Add(mz.Information);
