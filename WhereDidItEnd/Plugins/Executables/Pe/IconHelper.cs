@@ -55,7 +55,12 @@ static class WindowsIconHelper
     {
         if(rtGroupIcon.children == null || rtGroupIcon.children.Length == 0) return null;
 
-        PE.ResourceNode firstGroupIcon = rtGroupIcon.children[0];
+        // Level 2 nodes are name/ID subdirectories; language leaf (level 3) carries the actual data.
+        PE.ResourceNode firstGroupIconDir = rtGroupIcon.children[0];
+
+        if(firstGroupIconDir?.children == null || firstGroupIconDir.children.Length == 0) return null;
+
+        PE.ResourceNode firstGroupIcon = firstGroupIconDir.children[0];
 
         int headerSize = Marshal.SizeOf(typeof(GrpIconDir));
         int entrySize  = Marshal.SizeOf(typeof(GrpIconDirEntry));
@@ -68,16 +73,43 @@ static class WindowsIconHelper
         {
             Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
 
-            var firstEntry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize),
-                                                                     typeof(GrpIconDirEntry));
+            var dir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
 
-            PE.ResourceNode? iconNode = rtIcon.children.FirstOrDefault(c => c.id == firstEntry.id);
+            if(dir.count == 0) return null;
+
+            // Pick best entry: highest bit depth, then largest area.
+            GrpIconDirEntry best      = default;
+            int             bestScore = -1;
+
+            for(var i = 0; i < dir.count; i++)
+            {
+                var entry =
+                    (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize + i * entrySize),
+                                                            typeof(GrpIconDirEntry));
+
+                int w     = entry.width  == 0 ? 256 : entry.width;
+                int h     = entry.height == 0 ? 256 : entry.height;
+                int score = entry.bitCount * 10000 + w * h;
+
+                if(score > bestScore)
+                {
+                    bestScore = score;
+                    best      = entry;
+                }
+            }
+
+            // RT_ICON children are name/ID nodes; take first language leaf for the data.
+            PE.ResourceNode? iconDir = rtIcon.children.FirstOrDefault(c => c.id == best.id);
+
+            if(iconDir?.children == null || iconDir.children.Length == 0) return null;
+
+            PE.ResourceNode? iconNode = iconDir.children[0];
 
             if(iconNode?.data == null) return null;
 
             byte[] iconData = IconHelper.DecodeDib(iconNode.data);
 
-            return (iconData, firstEntry.id);
+            return (iconData, best.id);
         }
         finally
         {

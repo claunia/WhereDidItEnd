@@ -68,10 +68,33 @@ static class WindowsIconHelper
         {
             Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
 
-            var firstEntry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize),
-                                                                     typeof(GrpIconDirEntry));
+            var dir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
 
-            NE.Resource iconNode = rtIcon.resources.FirstOrDefault(c => c.id == firstEntry.id);
+            if(dir.count == 0) return null;
+
+            // Pick best entry: highest bit depth, then largest area.
+            GrpIconDirEntry best      = default;
+            int             bestScore = -1;
+
+            for(var i = 0; i < dir.count; i++)
+            {
+                var entry =
+                    (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize + i * entrySize),
+                                                            typeof(GrpIconDirEntry));
+
+                int w     = entry.width  == 0 ? 256 : entry.width;
+                int h     = entry.height == 0 ? 256 : entry.height;
+                int score = entry.bitCount * 10000 + w * h;
+
+                if(score > bestScore)
+                {
+                    bestScore = score;
+                    best      = entry;
+                }
+            }
+
+            // NE integer resource IDs have 0x8000 set as the integer-ID flag; strip it before comparing.
+            NE.Resource iconNode = rtIcon.resources.FirstOrDefault(c => (c.id & 0x7FFF) == best.id);
 
             if(iconNode.data == null) return null;
 
@@ -79,7 +102,7 @@ static class WindowsIconHelper
 
             if(iconData == null) return null;
 
-            return (iconData, firstEntry.id);
+            return (iconData, best.id);
         }
         finally
         {
