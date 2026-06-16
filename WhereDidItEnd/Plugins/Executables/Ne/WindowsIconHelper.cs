@@ -1,0 +1,133 @@
+//
+// WindowsIconHelper.cs
+//
+// Author:
+//       Natalia Portillo <claunia@claunia.com>
+//
+// Copyright (c) 2017-2018 Copyright © Claunia.com
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+using System.Runtime.InteropServices;
+using WhereDidItEnd.Plugins.Executables.Windows;
+
+namespace WhereDidItEnd.Plugins.Executables.Ne;
+
+static class WindowsIconHelper
+{
+    public static (byte[] thumbnail, byte[] icon) ExtractIcons(NE.ResourceTable resources)
+    {
+        if(resources.types == null || resources.types.Length == 0) return (null, null);
+
+        NE.ResourceType rtGroupIcon = resources.types.FirstOrDefault(r => r.name == "RT_GROUP_ICON");
+
+        if(rtGroupIcon.name == null || rtGroupIcon.resources == null || rtGroupIcon.resources.Length == 0)
+            return (null, null);
+
+        NE.ResourceType rtIcon = resources.types.FirstOrDefault(r => r.name == "RT_ICON");
+
+        if(rtIcon.name == null || rtIcon.resources == null || rtIcon.resources.Length == 0) return (null, null);
+
+        (byte[] icon, ushort iconId)? bestIcon = FindBestIcon(rtGroupIcon, rtIcon);
+
+        if(bestIcon == null) return (null, null);
+
+        byte[] icon      = bestIcon.Value.icon;
+        byte[] thumbnail = IconHelper.ResizePng(icon, 32);
+
+        return (thumbnail, icon);
+    }
+
+    static (byte[] icon, ushort iconId)? FindBestIcon(NE.ResourceType rtGroupIcon, NE.ResourceType rtIcon)
+    {
+        if(rtGroupIcon.resources == null || rtGroupIcon.resources.Length == 0) return null;
+
+        NE.Resource firstGroupIcon = rtGroupIcon.resources[0];
+
+        if(firstGroupIcon.data == null || firstGroupIcon.data.Length < Marshal.SizeOf(typeof(GrpIconDir))) return null;
+
+        IntPtr ptr = Marshal.AllocHGlobal(firstGroupIcon.data.Length);
+
+        try
+        {
+            Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
+
+            var grpDir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
+
+            int             entrySize = Marshal.SizeOf(typeof(GrpIconDirEntry));
+            GrpIconDirEntry bestEntry = default;
+            var             bestSize  = 0;
+
+            for(var i = 0; i < grpDir.count; i++)
+            {
+                int offset = Marshal.SizeOf(typeof(GrpIconDir)) + i * entrySize;
+
+                if(offset + entrySize > firstGroupIcon.data.Length) break;
+
+                var entry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + offset),
+                                                                    typeof(GrpIconDirEntry));
+
+                int size = entry.width * entry.height;
+
+                if(size > bestSize)
+                {
+                    bestSize  = size;
+                    bestEntry = entry;
+                }
+            }
+
+            if(bestSize == 0) return null;
+
+            NE.Resource iconNode = rtIcon.resources.FirstOrDefault(c => c.id == bestEntry.id);
+
+            if(iconNode.data == null) return null;
+
+            byte[] iconData = IconHelper.DecodeDib(iconNode.data);
+
+            if(iconData == null) return null;
+
+            return (iconData, bestEntry.id);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDir
+    {
+        public ushort reserved;
+        public ushort type;
+        public ushort count;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDirEntry
+    {
+        public byte   width;
+        public byte   height;
+        public byte   colorCount;
+        public byte   reserved;
+        public ushort planes;
+        public ushort bitCount;
+        public uint   bytesInRes;
+        public ushort id;
+    }
+}

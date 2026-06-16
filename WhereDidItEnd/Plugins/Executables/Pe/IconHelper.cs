@@ -24,184 +24,110 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
-using ImageMagick;
 using WhereDidItEnd.Plugins.Executables.Windows;
 
-namespace WhereDidItEnd.Plugins.Executables.Pe
+namespace WhereDidItEnd.Plugins.Executables.Pe;
+
+static class WindowsIconHelper
 {
-    static class WindowsIconHelper
+    public static (byte[] thumbnail, byte[] icon) ExtractIconsFromResources(PE.ResourceNode resourceRoot)
     {
-        [StructLayout(LayoutKind.Sequential, Pack = 1)]
-        struct GrpIconDir
+        if(resourceRoot?.children == null) return (null, null);
+
+        PE.ResourceNode? rtGroupIcon =
+            resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_GROUP_ICON);
+
+        if(rtGroupIcon?.children == null || rtGroupIcon.children.Length == 0) return (null, null);
+
+        PE.ResourceNode? rtIcon = resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_ICON);
+
+        if(rtIcon?.children == null || rtIcon.children.Length == 0) return (null, null);
+
+        (byte[] icon, ushort iconId)? bestIcon = FindBestIcon(rtGroupIcon, rtIcon);
+
+        if(bestIcon == null) return (null, null);
+
+        byte[] icon      = bestIcon.Value.icon;
+        byte[] thumbnail = ResizeIcon(icon, 32);
+
+        return (thumbnail, icon);
+    }
+
+    static (byte[] icon, ushort iconId)? FindBestIcon(PE.ResourceNode rtGroupIcon, PE.ResourceNode rtIcon)
+    {
+        if(rtGroupIcon.children == null || rtGroupIcon.children.Length == 0) return null;
+
+        PE.ResourceNode firstGroupIcon = rtGroupIcon.children[0];
+
+        if(firstGroupIcon.data == null || firstGroupIcon.data.Length < Marshal.SizeOf(typeof(GrpIconDir))) return null;
+
+        IntPtr ptr = Marshal.AllocHGlobal(firstGroupIcon.data.Length);
+
+        try
         {
-            public ushort reserved;
-            public ushort type;
-            public ushort count;
-        }
+            Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
 
-        [StructLayout(LayoutKind.Sequential, Pack = 1)]
-        struct GrpIconDirEntry
-        {
-            public byte width;
-            public byte height;
-            public byte colorCount;
-            public byte reserved;
-            public ushort planes;
-            public ushort bitCount;
-            public uint bytesInRes;
-            public ushort id;
-        }
+            var grpDir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
 
-        [StructLayout(LayoutKind.Sequential, Pack = 1)]
-        struct BitmapInfoHeader
-        {
-            public uint biSize;
-            public int biWidth;
-            public int biHeight;
-            public ushort biPlanes;
-            public ushort biBitCount;
-            public uint biCompression;
-            public uint biSizeImage;
-            public int biXPelsPerMeter;
-            public int biYPelsPerMeter;
-            public uint biClrUsed;
-            public uint biClrImportant;
-        }
+            int             entrySize = Marshal.SizeOf(typeof(GrpIconDirEntry));
+            GrpIconDirEntry bestEntry = default;
+            var             bestSize  = 0;
 
-        public static (byte[] thumbnail, byte[] icon) ExtractIconsFromResources(PE.ResourceNode resourceRoot)
-        {
-            if(resourceRoot?.children == null)
-                return (null, null);
-
-            var rtGroupIcon = resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_GROUP_ICON);
-            if(rtGroupIcon?.children == null || rtGroupIcon.children.Length == 0)
-                return (null, null);
-
-            var rtIcon = resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_ICON);
-            if(rtIcon?.children == null || rtIcon.children.Length == 0)
-                return (null, null);
-
-            var bestIcon = FindBestIcon(rtGroupIcon, rtIcon);
-            if(bestIcon == null)
-                return (null, null);
-
-            byte[] icon      = bestIcon.Value.icon;
-            byte[] thumbnail = ResizeIcon(icon, 32);
-
-            return (thumbnail, icon);
-        }
-
-        static (byte[] icon, ushort iconId)? FindBestIcon(PE.ResourceNode rtGroupIcon, PE.ResourceNode rtIcon)
-        {
-            if(rtGroupIcon.children == null || rtGroupIcon.children.Length == 0)
-                return null;
-
-            var firstGroupIcon = rtGroupIcon.children[0];
-            if(firstGroupIcon.data == null || firstGroupIcon.data.Length < Marshal.SizeOf(typeof(GrpIconDir)))
-                return null;
-
-            IntPtr ptr = Marshal.AllocHGlobal(firstGroupIcon.data.Length);
-            try
+            for(var i = 0; i < grpDir.count; i++)
             {
-                Marshal.Copy(firstGroupIcon.data, 0, ptr, firstGroupIcon.data.Length);
+                int offset = Marshal.SizeOf(typeof(GrpIconDir)) + i * entrySize;
 
-                GrpIconDir grpDir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
+                if(offset + entrySize > firstGroupIcon.data.Length) break;
 
-                int entrySize = Marshal.SizeOf(typeof(GrpIconDirEntry));
-                GrpIconDirEntry bestEntry = default;
-                int bestSize = 0;
+                var entry = (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + offset),
+                                                                    typeof(GrpIconDirEntry));
 
-                for(int i = 0; i < grpDir.count; i++)
+                int size = entry.width * entry.height;
+
+                if(size > bestSize)
                 {
-                    int offset = Marshal.SizeOf(typeof(GrpIconDir)) + (i * entrySize);
-                    if(offset + entrySize > firstGroupIcon.data.Length)
-                        break;
-
-                    GrpIconDirEntry entry = (GrpIconDirEntry)Marshal.PtrToStructure(
-                        new IntPtr(ptr.ToInt64() + offset), typeof(GrpIconDirEntry));
-
-                    int size = entry.width * entry.height;
-                    if(size > bestSize)
-                    {
-                        bestSize = size;
-                        bestEntry = entry;
-                    }
+                    bestSize  = size;
+                    bestEntry = entry;
                 }
-
-                if(bestSize == 0)
-                    return null;
-
-                var iconNode = rtIcon.children.FirstOrDefault(c => c.id == bestEntry.id);
-                if(iconNode?.data == null)
-                    return null;
-
-                byte[] iconData = DecodeDib(iconNode.data);
-                return (iconData, bestEntry.id);
             }
-            finally
-            {
-                Marshal.FreeHGlobal(ptr);
-            }
+
+            if(bestSize == 0) return null;
+
+            PE.ResourceNode? iconNode = rtIcon.children.FirstOrDefault(c => c.id == bestEntry.id);
+
+            if(iconNode?.data == null) return null;
+
+            byte[] iconData = IconHelper.DecodeDib(iconNode.data);
+
+            return (iconData, bestEntry.id);
         }
-
-        static byte[] DecodeDib(byte[] dibData)
+        finally
         {
-            if(dibData.Length < Marshal.SizeOf(typeof(BitmapInfoHeader)))
-                return null;
-
-            IntPtr ptr = Marshal.AllocHGlobal(dibData.Length);
-            try
-            {
-                Marshal.Copy(dibData, 0, ptr, dibData.Length);
-                BitmapInfoHeader header = (BitmapInfoHeader)Marshal.PtrToStructure(ptr, typeof(BitmapInfoHeader));
-
-                int width = Math.Abs(header.biWidth);
-                int height = Math.Abs(header.biHeight) / 2;
-                int colorTableSize = 0;
-
-                if(header.biBitCount <= 8)
-                    colorTableSize = (1 << header.biBitCount) * 4;
-
-                byte[] colors = new byte[width * height * 4];
-
-                int dataOffset = (int)header.biSize + colorTableSize;
-
-                if(header.biBitCount == 32)
-                {
-                    for(int y = 0; y < height; y++)
-                    {
-                        int srcOffset = dataOffset + ((height - 1 - y) * width * 4);
-                        int dstOffset = y * width * 4;
-                        Array.Copy(dibData, srcOffset, colors, dstOffset, width * 4);
-                    }
-                }
-                else
-                {
-                    return null;
-                }
-
-                return ConvertBitmapToPng(colors, width, height);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(ptr);
-            }
+            Marshal.FreeHGlobal(ptr);
         }
+    }
 
-        static byte[] ConvertBitmapToPng(byte[] pixelData, int width, int height)
-        {
-            return null;
-        }
+    static byte[] ResizeIcon(byte[] iconData, int size) => IconHelper.ResizePng(iconData, size) ?? iconData;
 
-        static byte[] ResizeIcon(byte[] iconData, int size)
-        {
-            return iconData;
-        }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDir
+    {
+        public ushort reserved;
+        public ushort type;
+        public ushort count;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDirEntry
+    {
+        public byte   width;
+        public byte   height;
+        public byte   colorCount;
+        public byte   reserved;
+        public ushort planes;
+        public ushort bitCount;
+        public uint   bytesInRes;
+        public ushort id;
     }
 }

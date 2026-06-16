@@ -14,6 +14,9 @@ public static partial class PluginRegistry
     // MzPlugin's UniqueId (Plugins/Executables/Mz/MzPlugin.cs).
     private static readonly Guid MzPluginId = new("550e8400-e29b-41d4-a716-446655440011");
 
+    // NePlugin's UniqueId (Plugins/Executables/Ne/NePlugin.cs).
+    private static readonly Guid NePluginId = new("a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d");
+
     private static readonly List<IPlugin> Plugins = [];
     private static          bool          _initialized;
 
@@ -28,11 +31,14 @@ public static partial class PluginRegistry
             // closest to file(1)'s own output (and already incorporates
             // TextFilePlugin's description for "... text" rules via
             // DetectTextDescription), so it runs first; ElfPlugin only matches
-            // ELF files, so it can run second without conflict; other plugins
-            // fill in what Magic leaves empty, with TextFilePlugin's generic
-            // encoding-based description as the final fallback.
+            // ELF files, so it can run second without conflict; NePlugin must
+            // run before MzPlugin (NE files start with MZ header but have NE
+            // signature at e_lfanew offset). Other plugins fill in what Magic
+            // leaves empty, with TextFilePlugin's generic encoding-based
+            // description as the final fallback.
             MoveToFront(MagicFilePluginId);
             MoveToFront(ElfPluginId);
+            MoveToFront(NePluginId);
             MoveToFront(MzPluginId);
             MoveToEnd(TextFilePluginId);
 
