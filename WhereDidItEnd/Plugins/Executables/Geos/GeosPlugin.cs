@@ -56,7 +56,7 @@ public sealed class GeosPlugin : IPlugin
             if(icon == null) icon = LoadFallbackIcon("icons/geos.png");
             if(thumbnail == null) thumbnail = LoadFallbackIcon("thumbnails/geos.png");
 
-            return new PluginAnalysisResult(true, icon, thumbnail, geos.Information, BuildType(geos), GetMimeType(geos));
+            return new PluginAnalysisResult(true, thumbnail, icon, geos.Information, BuildType(geos), GetMimeType(geos));
         }
         catch
         {

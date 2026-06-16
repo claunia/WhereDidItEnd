@@ -96,7 +96,7 @@ public sealed class NePlugin : IPlugin
                 thumbnail ??= LoadFallbackIcon($"thumbnails/{iconName}.png");
             }
 
-            return new PluginAnalysisResult(true, icon, thumbnail, ne.Information, BuildType(ne), GetMimeType(ne));
+            return new PluginAnalysisResult(true, thumbnail, icon, ne.Information, BuildType(ne), GetMimeType(ne));
         }
         catch(Exception ex)
         {

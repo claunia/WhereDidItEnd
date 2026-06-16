@@ -78,7 +78,7 @@ public sealed class LePlugin : IPlugin
                 thumbnail ??= LoadFallbackIcon($"thumbnails/{iconName}.png");
             }
 
-            return new PluginAnalysisResult(true, icon, thumbnail, le.Information, BuildType(le), GetMimeType(le));
+            return new PluginAnalysisResult(true, thumbnail, icon, le.Information, BuildType(le), GetMimeType(le));
         }
         catch(Exception ex)
         {

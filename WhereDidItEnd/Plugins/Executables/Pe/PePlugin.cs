@@ -76,7 +76,7 @@ namespace WhereDidItEnd.Plugins.Executables.Pe
                     thumbnail ??= LoadFallbackIcon($"thumbnails/{iconName}.png");
                 }
 
-                return new PluginAnalysisResult(true, icon, thumbnail, pe.Information, BuildType(pe), GetMimeType(pe));
+                return new PluginAnalysisResult(true, thumbnail, icon, pe.Information, BuildType(pe), GetMimeType(pe));
             }
             catch(Exception ex)
             {

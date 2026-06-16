@@ -81,7 +81,7 @@ public sealed class LxPlugin : IPlugin
             if(icon      == null) icon      = LoadFallbackIcon("icons/os2.png");
             if(thumbnail == null) thumbnail = LoadFallbackIcon("thumbnails/os2.png");
 
-            return new PluginAnalysisResult(true, icon, thumbnail, lx.Information, BuildType(lx), GetMimeType(lx));
+            return new PluginAnalysisResult(true, thumbnail, icon, lx.Information, BuildType(lx), GetMimeType(lx));
         }
         catch(Exception ex)
         {

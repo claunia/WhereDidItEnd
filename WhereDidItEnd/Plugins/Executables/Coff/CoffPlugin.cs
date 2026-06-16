@@ -74,7 +74,7 @@ public sealed class CoffPlugin : IPlugin
                 }
             }
 
-            return new PluginAnalysisResult(true, icon, thumbnail, BuildInformation(coff), type, mimeType);
+            return new PluginAnalysisResult(true, thumbnail, icon, BuildInformation(coff), type, mimeType);
         }
         catch
         {
