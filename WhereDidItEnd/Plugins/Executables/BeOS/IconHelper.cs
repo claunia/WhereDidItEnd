@@ -21,7 +21,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-using ImageMagick;
+using Avalonia.Platform;
 
 namespace WhereDidItEnd.Plugins.Executables.BeOS;
 
@@ -120,13 +120,18 @@ public static class IconHelper
                 argbData[i * 4 + 3] = (byte)(argb       & 0xFF); // B
             }
 
-            // Create image from pixel data
-            using(var image = new MagickImage(argbData, (uint)size, (uint)size))
-            {
-                image.Format = MagickFormat.Png;
+            // Reorder ARGB → RGBA for ConvertArgbToPng
+            var rgbaData = new byte[argbData.Length];
 
-                return image.ToByteArray();
+            for(var i = 0; i < size * size; i++)
+            {
+                rgbaData[i * 4 + 0] = argbData[i * 4 + 1]; // R
+                rgbaData[i * 4 + 1] = argbData[i * 4 + 2]; // G
+                rgbaData[i * 4 + 2] = argbData[i * 4 + 3]; // B
+                rgbaData[i * 4 + 3] = argbData[i * 4 + 0]; // A
             }
+
+            return Windows.IconHelper.ConvertArgbToPng(rgbaData, size, size);
         }
         catch
         {
@@ -138,13 +143,17 @@ public static class IconHelper
     {
         try
         {
-            var uri = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
-            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
-            using var ms     = new MemoryStream();
+            var          uri    = new Uri($"avares://WhereDidItEnd/Assets/{assetPath}");
+            using Stream stream = AssetLoader.Open(uri);
+            using var    ms     = new MemoryStream();
             stream.CopyTo(ms);
+
             return ms.ToArray();
         }
-        catch { return null; }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -157,6 +166,7 @@ public static class IconHelper
         {
             byte[]? icon      = LoadAsset("icons/be.png");
             byte[]? thumbnail = LoadAsset("thumbnails/be.png");
+
             return (thumbnail, icon);
         }
         catch
