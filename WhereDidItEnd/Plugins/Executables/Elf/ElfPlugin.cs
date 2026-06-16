@@ -1,6 +1,8 @@
+using WhereDidItEnd.Plugins.Executables.BeOS;
+
 namespace WhereDidItEnd.Plugins.Executables.Elf;
 
-public sealed class ElfPlugin : IPlugin
+sealed class ElfPlugin : IPlugin
 {
     public string Name => "ELF Plugin";
 
@@ -13,9 +15,9 @@ public sealed class ElfPlugin : IPlugin
             // Quick magic-byte check before parsing
             var magic = new byte[4];
 
-            using(FileStream fs = File.OpenRead(filePath))
+            await using(FileStream fs = File.OpenRead(filePath))
             {
-                if(fs.Read(magic, 0, 4) != 4) return null;
+                if(await fs.ReadAsync(magic, 0, 4, cancellationToken) != 4) return null;
             }
 
             // ELF magic: 0x7F, 'E', 'L', 'F'
@@ -34,9 +36,27 @@ public sealed class ElfPlugin : IPlugin
                                       },
                                       cancellationToken);
 
-            if(elf == null || !elf.Recognized) return null;
+            if(elf is not { Recognized: true }) return null;
 
-            return new PluginAnalysisResult(true, null, null, BuildInformation(elf), BuildType(elf), GetMimeType(elf));
+            byte[]? thumbnail = null;
+            byte[]? icon      = null;
+
+            // Extract BeOS icon and thumbnail if this is a BeOS ELF
+            if(elf.RequiredOperatingSystem.Name == "BeOS")
+            {
+                (thumbnail, icon) = await ExtractBeOsIconsAsync(filePath, cancellationToken);
+
+                // Use fallback BeOS icons if none were extracted from resources
+                if(thumbnail == null && icon == null)
+                    (thumbnail, icon) = await IconHelper.LoadBeOsFallbackIconsAsync(cancellationToken);
+            }
+
+            return new PluginAnalysisResult(true,
+                                            thumbnail,
+                                            icon,
+                                            BuildInformation(elf),
+                                            BuildType(elf),
+                                            GetMimeType(elf));
         }
         catch
         {
@@ -53,10 +73,7 @@ public sealed class ElfPlugin : IPlugin
 
         if(elf.HasDebugInfo) parts.Add("with debug_info");
 
-        if(elf.IsStripped)
-            parts.Add("stripped");
-        else
-            parts.Add("not stripped");
+        parts.Add(elf.IsStripped ? "stripped" : "not stripped");
 
         if(elf.NoSectionHeader) parts.Add("no section header");
 
@@ -74,10 +91,7 @@ public sealed class ElfPlugin : IPlugin
 
         if(elf.HasDebugInfo) parts.Add("Debug info: present");
 
-        if(elf.IsStripped)
-            parts.Add("Symbols: stripped");
-        else
-            parts.Add("Symbols: not stripped");
+        parts.Add(elf.IsStripped ? "Symbols: stripped" : "Symbols: not stripped");
 
         if(elf.NoSectionHeader) parts.Add("Section headers: absent");
 
@@ -110,5 +124,60 @@ public sealed class ElfPlugin : IPlugin
                    var t when t.Contains("core")          => "application/x-coredump",
                    _                                      => "application/x-elf"
                };
+    }
+
+    private static async Task<(byte[]? thumbnail, byte[]? icon)> ExtractBeOsIconsAsync(
+        string filePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Task.Run(() =>
+                                  {
+                                      try
+                                      {
+                                          using FileStream fs       = File.OpenRead(filePath);
+                                          var              fileData = new byte[fs.Length];
+                                          fs.ReadExactly(fileData, 0, fileData.Length);
+
+                                          byte[]? iconData = FindAndExtractBeOsResourcesData(fileData);
+
+                                          if(iconData == null) return (null, null);
+
+                                          ResourceTypeBlock[]? resources = Resources.Decode(iconData);
+
+                                          return resources != null
+                                                     ? IconHelper.ExtractIconsFromResources(resources)
+                                                     : (null, null);
+                                      }
+                                      catch
+                                      {
+                                          return (null, null);
+                                      }
+                                  },
+                                  cancellationToken);
+        }
+        catch
+        {
+            return (null, null);
+        }
+    }
+
+    private static byte[]? FindAndExtractBeOsResourcesData(byte[] fileData)
+    {
+        const int resourceMagic = 0x444F1000;
+
+        for(int i = fileData.Length - 8; i >= 0; i--)
+        {
+            var magic = BitConverter.ToUInt32(fileData, i);
+
+            if(magic != resourceMagic) continue;
+
+            var resourceData = new byte[fileData.Length - i];
+            Array.Copy(fileData, i, resourceData, 0, resourceData.Length);
+
+            return resourceData;
+        }
+
+        return null;
     }
 }
