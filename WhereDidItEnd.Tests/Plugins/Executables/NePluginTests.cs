@@ -10,14 +10,14 @@ namespace WhereDidItEnd.Tests.Plugins.Executables;
 
 public class NePluginTests
 {
-    private static string GetTestFilePath(string fileName) =>
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Executables", "Ne", fileName);
+    private static string GetTestFilePath(string relPath) =>
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "executable", "ne", relPath);
 
     [Fact]
     public async Task AnalyzeOs2ConsoleExecutable()
     {
         var plugin = new NePlugin();
-        string filePath = GetTestFilePath("hello.exe");
+        string filePath = GetTestFilePath("os2/console/hello.exe");
 
         if(!File.Exists(filePath))
             return;
@@ -38,7 +38,7 @@ public class NePluginTests
     public async Task AnalyzeOs2PresentationManagerExecutable()
     {
         var plugin = new NePlugin();
-        string filePath = GetTestFilePath("os216nt.exe");
+        string filePath = GetTestFilePath("os2/pm/os216nt.exe");
 
         if(!File.Exists(filePath))
             return;
@@ -58,7 +58,7 @@ public class NePluginTests
     public async Task AnalyzeWindows30Executable()
     {
         var plugin = new NePlugin();
-        string filePath = GetTestFilePath("win30.exe");
+        string filePath = GetTestFilePath("windows/gui/win30.exe");
 
         if(!File.Exists(filePath))
             return;
@@ -78,7 +78,7 @@ public class NePluginTests
     public async Task AnalyzeWindows31Executable()
     {
         var plugin = new NePlugin();
-        string filePath = GetTestFilePath("win31.exe");
+        string filePath = GetTestFilePath("windows/gui/win31.exe");
 
         if(!File.Exists(filePath))
             return;
