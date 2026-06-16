@@ -1,10 +1,7 @@
 ﻿//
 // Consts.cs
 //
-// Author:
-//       Natalia Portillo <claunia@claunia.com>
-//
-// Copyright (c) 2017-2018 Copyright © Claunia.com
+// Copyright © 2017-2026 Natalia Portillo <claunia@claunia.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -168,7 +165,7 @@ public partial class ELF
         // Names a section that contains a BPABI DLL dynamic linking pre-emption map.
         ".ARM.preemptmap",
 
-        // Names a section that contains build attributes. 
+        // Names a section that contains build attributes.
         ".ARM.attributes",
 
         // Name sections used by the Debugging Overlaid Programs ABI extension.
