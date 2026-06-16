@@ -21,13 +21,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
-using Claunia.Encoding;
 using WhereDidItEnd.Helpers;
 using WhereDidItEnd.Plugins.Executables.Gem;
 using WhereDidItEnd.Plugins.Executables.Shared;
@@ -48,8 +42,8 @@ public partial class MZ
     /// </summary>
     internal MZHeader Header;
 
-    private string _executablePath;
-    private List<string> _strings = new();
+    private          string       _executablePath;
+    private readonly List<string> _strings = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="T:WhereDidItEnd.Plugins.Executables.Mz.MZ" /> class.
@@ -58,7 +52,7 @@ public partial class MZ
     public MZ(string path)
     {
         _executablePath = path;
-        BaseStream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        BaseStream      = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         ProbeResourceFile(path);
         Initialize();
     }
@@ -163,18 +157,24 @@ public partial class MZ
 
     void ProbeResourceFile(string executablePath)
     {
-        string directory    = Path.GetDirectoryName(executablePath) ?? "";
-        string nameNoExt    = Path.GetFileNameWithoutExtension(executablePath);
-        string[] extensions = {".rsc", ".RSC", ".rSc", ".rSC", ".Rsc", ".RsC", ".rsC", ".RSc"};
+        string directory = Path.GetDirectoryName(executablePath) ?? "";
+        string nameNoExt = Path.GetFileNameWithoutExtension(executablePath);
+
+        string[] extensions =
+        {
+            ".rsc", ".RSC", ".rSc", ".rSC", ".Rsc", ".RsC", ".rsC", ".RSc"
+        };
 
         foreach(string ext in extensions)
         {
             string resourcePath = Path.Combine(directory, nameNoExt + ext);
+
             if(File.Exists(resourcePath))
             {
                 try
                 {
                     ResourceStream = File.Open(resourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
                     return;
                 }
                 catch
@@ -191,13 +191,17 @@ public partial class MZ
             return;
 
         ResourceStream.Position = 0;
-        byte[] headerBuffer     = new byte[Marshal.SizeOf(typeof(GemResources.GemResourceHeader))];
+        var headerBuffer = new byte[Marshal.SizeOf(typeof(GemResources.GemResourceHeader))];
 
         if(ResourceStream.Read(headerBuffer, 0, headerBuffer.Length) < headerBuffer.Length) return;
 
-        GemResources.GemResourceHeader gemHeader = BigEndianMarshal.ByteArrayToStructureBigEndian<GemResources.GemResourceHeader>(headerBuffer);
+        GemResources.GemResourceHeader gemHeader =
+            BigEndianMarshal.ByteArrayToStructureLittleEndian<GemResources.GemResourceHeader>(headerBuffer);
 
-        if(gemHeader.rsh_vrsn != 0 && gemHeader.rsh_vrsn != 1 && gemHeader.rsh_vrsn != 3 && gemHeader.rsh_vrsn != 4 &&
+        if(gemHeader.rsh_vrsn != 0 &&
+           gemHeader.rsh_vrsn != 1 &&
+           gemHeader.rsh_vrsn != 3 &&
+           gemHeader.rsh_vrsn != 4 &&
            gemHeader.rsh_vrsn != 5)
             return;
 
@@ -205,18 +209,15 @@ public partial class MZ
         {
             // MagiC format - re-read as MagiCResourceHeader
             ResourceStream.Position = 0;
-            byte[] magiCHeaderBuffer = new byte[Marshal.SizeOf(typeof(GemResources.MagiCResourceHeader))];
-            if(ResourceStream.Read(magiCHeaderBuffer, 0, magiCHeaderBuffer.Length) <
-               magiCHeaderBuffer.Length)
-                return;
+            var magiCHeaderBuffer = new byte[Marshal.SizeOf(typeof(GemResources.MagiCResourceHeader))];
 
-            ResourceHeader = BigEndianMarshal.ByteArrayToStructureBigEndian<GemResources.MagiCResourceHeader>(
-                magiCHeaderBuffer);
+            if(ResourceStream.Read(magiCHeaderBuffer, 0, magiCHeaderBuffer.Length) < magiCHeaderBuffer.Length) return;
+
+            ResourceHeader =
+                BigEndianMarshal.ByteArrayToStructureLittleEndian<GemResources.MagiCResourceHeader>(magiCHeaderBuffer);
         }
         else
-        {
             ResourceHeader = GemResources.GemToMagiC(gemHeader);
-        }
 
         Type = gemHeader.rsh_vrsn == 3 ? "MagiC Executable" : "GEM Executable";
 
@@ -227,35 +228,62 @@ public partial class MZ
 
         if((ResourceHeader.Value.rsh_vrsn & 4) == 4)
         {
-            if(ResourceStream.Length >= ResourceHeader.Value.rsh_rssize + Marshal.SizeOf(typeof(GemResources.GemResourceExtension)))
+            if(ResourceStream.Length >=
+               ResourceHeader.Value.rsh_rssize + Marshal.SizeOf(typeof(GemResources.GemResourceExtension)))
             {
                 ResourceStream.Position = ResourceHeader.Value.rsh_rssize;
-                byte[] extBuffer = new byte[Marshal.SizeOf(typeof(GemResources.GemResourceExtension))];
+                var extBuffer = new byte[Marshal.SizeOf(typeof(GemResources.GemResourceExtension))];
+
                 if(ResourceStream.Read(extBuffer, 0, extBuffer.Length) == extBuffer.Length)
                 {
-                    ResourceExtension = BigEndianMarshal.ByteArrayToStructureBigEndian<GemResources.GemResourceExtension>(
-                        extBuffer);
-                    GemColorIcons = GemResources.GetColorIcons(ResourceStream, ResourceExtension.Value.color_ic, false,
-                                                      ClauniaEncoding.GemEncoding);
+                    ResourceExtension =
+                        BigEndianMarshal.ByteArrayToStructureLittleEndian<GemResources.GemResourceExtension>(extBuffer);
+
+                    GemColorIcons = GemResources.GetColorIcons(ResourceStream,
+                                                               ResourceExtension.Value.color_ic,
+                                                               false,
+                                                               ClauniaEncoding.GemEncoding);
                 }
             }
         }
 
         if(ResourceHeader.Value.rsh_ntree > 0)
-        {
             ResourceObjectRoots = ParseGemObjectTrees(ResourceHeader.Value);
-        }
         else if(ResourceHeader.Value.rsh_nobs > 0)
         {
-            GemResources.ObjectNode[] nodes = ReadGemObjectNodes((int)ResourceHeader.Value.rsh_object,
-                                                        (int)ResourceHeader.Value.rsh_nobs);
-            if(nodes != null && nodes.Length > 0)
+            ResourceStream.Position = (int)ResourceHeader.Value.rsh_object;
+            var nodes    = new List<GemResources.ObjectNode>();
+            int nodeSize = Marshal.SizeOf(typeof(GemResources.ObjectNode));
+            var maxNodes = (int)ResourceHeader.Value.rsh_nobs;
+
+            for(var i = 0; i < maxNodes; i++)
             {
-                var roots = new List<GemResources.TreeObjectNode>();
+                var nodeBuffer = new byte[nodeSize];
+
+                if(ResourceStream.Read(nodeBuffer, 0, nodeSize) < nodeSize) break;
+
+                GemResources.ObjectNode node =
+                    BigEndianMarshal.ByteArrayToStructureLittleEndian<GemResources.ObjectNode>(nodeBuffer);
+
+                nodes.Add(node);
+
+                if(((GemResources.ObjectFlags)node.ob_flags).HasFlag(GemResources.ObjectFlags.Lastob)) break;
+            }
+
+            if(nodes.Count > 0)
+            {
                 var knownNodes = new List<short>();
-                roots.Add(GemResources.ProcessResourceObject(nodes, ref knownNodes, 0, ResourceStream, _strings, false,
-                                                    ClauniaEncoding.GemEncoding));
-                ResourceObjectRoots = roots.ToArray();
+
+                ResourceObjectRoots = new[]
+                {
+                    GemResources.ProcessResourceObject(nodes,
+                                                       ref knownNodes,
+                                                       0,
+                                                       ResourceStream,
+                                                       _strings,
+                                                       false,
+                                                       ClauniaEncoding.GemEncoding)
+                };
             }
         }
 
@@ -266,88 +294,138 @@ public partial class MZ
     {
         if(header == null) return null;
 
-        if(ResourceStream.Length < header.Value.rsh_trindex + header.Value.rsh_ntree * 2) return null;
+        if(ResourceStream.Length < header.Value.rsh_trindex + header.Value.rsh_ntree * 4) return null;
 
-        ResourceStream.Position = (long)header.Value.rsh_trindex;
-        ushort[] treeOffsets = new ushort[header.Value.rsh_ntree];
-        byte[] offsetBuffer = new byte[2];
+        // PC/GEM is little-endian; tree index entries are 4-byte ints.
+        ResourceStream.Position = header.Value.rsh_trindex;
+        var treeOffsets = new int[header.Value.rsh_ntree];
+        var tmp         = new byte[4];
 
-        for(int i = 0; i < header.Value.rsh_ntree; i++)
+        for(var i = 0; i < header.Value.rsh_ntree; i++)
         {
-            if(ResourceStream.Read(offsetBuffer, 0, 2) < 2) return null;
-            // GEM resources are big-endian
-            treeOffsets[i] = (ushort)((offsetBuffer[0] << 8) | offsetBuffer[1]);
+            if(ResourceStream.Read(tmp, 0, 4) < 4) return null;
+
+            treeOffsets[i] = BitConverter.ToInt32(tmp, 0);
         }
 
-        var roots = new List<GemResources.TreeObjectNode>();
+        var roots = new GemResources.TreeObjectNode[header.Value.rsh_ntree];
 
-        foreach(ushort offset in treeOffsets)
+        for(var i = 0; i < treeOffsets.Length; i++)
         {
-            GemResources.ObjectNode[] nodes = ReadGemObjectNodes((int)offset, (int)header.Value.rsh_nobs);
-            if(nodes == null || nodes.Length == 0) continue;
+            if(treeOffsets[i] <= 0 || treeOffsets[i] >= ResourceStream.Length) continue;
+
+            ResourceStream.Position = treeOffsets[i];
+
+            // Read nodes until Lastob flag; PC/GEM structs are little-endian.
+            var nodes = new List<GemResources.ObjectNode>();
+
+            while(true)
+            {
+                var nodeBuffer = new byte[Marshal.SizeOf(typeof(GemResources.ObjectNode))];
+
+                if(ResourceStream.Read(nodeBuffer, 0, nodeBuffer.Length) < nodeBuffer.Length) break;
+
+                GemResources.ObjectNode node =
+                    BigEndianMarshal.ByteArrayToStructureLittleEndian<GemResources.ObjectNode>(nodeBuffer);
+
+                nodes.Add(node);
+
+                if(((GemResources.ObjectFlags)node.ob_flags).HasFlag(GemResources.ObjectFlags.Lastob)) break;
+            }
+
+            if(nodes.Count == 0) continue;
 
             var knownNodes = new List<short>();
-            roots.Add(GemResources.ProcessResourceObject(nodes, ref knownNodes, 0, ResourceStream, _strings, false,
-                                               ClauniaEncoding.GemEncoding));
+
+            roots[i] = GemResources.ProcessResourceObject(nodes,
+                                                          ref knownNodes,
+                                                          0,
+                                                          ResourceStream,
+                                                          _strings,
+                                                          false,
+                                                          ClauniaEncoding.GemEncoding);
         }
 
-        return roots.Count > 0 ? roots.ToArray() : null;
-    }
+        var nonNull = roots.Where(r => r != null).ToList();
 
-    GemResources.ObjectNode[]? ReadGemObjectNodes(int offset, int count)
-    {
-        if(ResourceStream.Length < offset + count * Marshal.SizeOf(typeof(GemResources.ObjectNode))) return null;
-
-        ResourceStream.Position = offset;
-        GemResources.ObjectNode[] nodes = new GemResources.ObjectNode[count];
-
-        byte[] nodeBuffer = new byte[Marshal.SizeOf(typeof(GemResources.ObjectNode))];
-
-        for(int i = 0; i < count; i++)
-        {
-            if(ResourceStream.Read(nodeBuffer, 0, nodeBuffer.Length) < nodeBuffer.Length) return null;
-
-            nodes[i] = BigEndianMarshal.ByteArrayToStructureBigEndian<GemResources.ObjectNode>(nodeBuffer);
-
-            if((nodes[i].ob_flags & (ushort)GemResources.ObjectFlags.Lastob) != 0) break;
-        }
-
-        return nodes;
+        return nonNull.Count > 0 ? nonNull.ToArray() : null;
     }
 
     void ExtractGemIcon()
     {
-        if(GemColorIcons is {Length: > 0})
+        if(GemColorIcons is { Length: > 0 })
         {
             GemResources.ColorIcon bestIcon = GemColorIcons[0];
+
             foreach(var icon in GemColorIcons)
             {
-                if(icon?.Color is {Length: > 0} && icon.Color[0].Planes > (bestIcon?.Color?[0]?.Planes ?? 0))
+                if(icon?.Color is { Length: > 0 } && icon.Color[0].Planes > (bestIcon?.Color?[0]?.Planes ?? 0))
                     bestIcon = icon;
             }
 
             if(bestIcon != null)
             {
                 IconPng = IconRenderer.RenderColorIconToPng(bestIcon);
+
                 if(IconPng != null) return;
             }
         }
 
-        GemResources.TreeObjectNode firstIcon = FindFirstIcon(ResourceObjectRoots?[0]);
-        if(firstIcon?.IconBlock != null)
+        if(ResourceObjectRoots != null)
         {
-            IconPng = IconRenderer.RenderIconToPng(firstIcon.IconBlock, 1);
+            // Prefer a G_ICON that is a direct child of a tree root (depth 1).
+            // Desktop/application icons are parented directly to the root box; dialog-embedded
+            // icons are nested deeper inside buttons, toolbars, etc.
+            GEM.TreeObjectNode? candidate = null;
+
+            foreach(GEM.TreeObjectNode root in ResourceObjectRoots)
+            {
+                candidate = FindDirectChildIcon(root);
+
+                if(candidate?.IconBlock != null) break;
+            }
+
+            // Fall back to any first icon found across all trees.
+            if(candidate?.IconBlock == null)
+            {
+                foreach(GEM.TreeObjectNode root in ResourceObjectRoots)
+                {
+                    candidate = FindFirstIcon(root);
+
+                    if(candidate?.IconBlock != null) break;
+                }
+            }
+
+            if(candidate?.IconBlock != null) IconPng = IconRenderer.RenderIconToPng(candidate.IconBlock);
         }
+    }
+
+    // Returns the first G_ICON that is a direct child of the root node (depth 1).
+    static GemResources.TreeObjectNode? FindDirectChildIcon(GemResources.TreeObjectNode? root)
+    {
+        if(root?.child == null) return null;
+
+        GEM.TreeObjectNode? node = root.child;
+
+        while(node != null)
+        {
+            if(node.type == GEM.ObjectTypes.G_ICON && node.IconBlock != null) return node;
+
+            node = node.sibling;
+        }
+
+        return null;
     }
 
     GemResources.TreeObjectNode? FindFirstIcon(GemResources.TreeObjectNode? node)
     {
         if(node == null) return null;
 
-        if(node.type == GemResources.ObjectTypes.G_ICON && node.IconBlock?.Data != null) return node;
+        if(node.IconBlock != null) return node;
 
-        var childResult = FindFirstIcon(node.child);
-        if(childResult != null) return childResult;
+        GEM.TreeObjectNode? found = FindFirstIcon(node.child);
+
+        if(found != null) return found;
 
         return FindFirstIcon(node.sibling);
     }
