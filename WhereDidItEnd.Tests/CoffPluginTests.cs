@@ -147,7 +147,7 @@ public class CoffPluginTests
         Assert.Equal("application/x-coff", result.MimeType);
     }
 
-    [Fact(Skip = "Tru64 COFF without optional header - requires special handling")]
+    [Fact]
     public async Task AclockAxp_Tru64_Recognized()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/tru64/aclock-axp-tru64", CancellationToken.None);
@@ -158,7 +158,7 @@ public class CoffPluginTests
         Assert.Equal("application/x-coff", result.MimeType);
     }
 
-    [Fact(Skip = "OSF1 ECOFF little-endian - needs additional format support")]
+    [Fact]
     public async Task AclockMips_Osf1_Recognized()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/osf1/aclock-mips-osf1", CancellationToken.None);
@@ -169,7 +169,7 @@ public class CoffPluginTests
         Assert.Equal("application/x-coff", result.MimeType);
     }
 
-    [Fact(Skip = "RISCOS ECOFF big-endian - needs additional format support")]
+    [Fact]
     public async Task AclockMipsMagnum_Riscos_Recognized()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/riscos/aclock-mips-magnum-riscos", CancellationToken.None);
@@ -180,7 +180,7 @@ public class CoffPluginTests
         Assert.Equal("application/x-coff", result.MimeType);
     }
 
-    [Fact(Skip = "AIX XCOFF variant - needs separate implementation")]
+    [Fact]
     public async Task AclockI386_Aix_Recognized()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/aix/ia32/aclock-i386-aix1", CancellationToken.None);
@@ -191,7 +191,7 @@ public class CoffPluginTests
         Assert.Equal("application/x-coff", result.MimeType);
     }
 
-    [Fact(Skip = "AIX XCOFF variant - needs separate implementation")]
+    [Fact]
     public async Task AclockPpc_Aix_Recognized()
     {
         var result = await _plugin.AnalyzeAsync($"{TestFilesRoot}/aix/ppc/aclock-ppc-aix4", CancellationToken.None);

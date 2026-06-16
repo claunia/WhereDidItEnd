@@ -123,13 +123,15 @@ public partial class COFF
     {
         Header = BigEndianMarshal.ByteArrayToStructureLittleEndian<COFFHeader>(buffer);
 
-        Recognized = IsStandardMagic(Header.optionalHeader.magic) || Header.optionalHeader.magic == APOLLO_MAGIC;
+        Recognized = IsStandardMagic(Header.optionalHeader.magic) || Header.optionalHeader.magic == APOLLO_MAGIC ||
+                     IsValidCOFFHeader(Header, false);
         IsBigEndian = false;
 
         if(!Recognized)
         {
             Header = SwapHeader(Header);
-            Recognized = IsStandardMagic(Header.optionalHeader.magic) || Header.optionalHeader.magic == APOLLO_MAGIC;
+            Recognized = IsStandardMagic(Header.optionalHeader.magic) || Header.optionalHeader.magic == APOLLO_MAGIC ||
+                         IsValidCOFFHeader(Header, true);
             IsBigEndian = Recognized;
         }
 
@@ -144,6 +146,25 @@ public partial class COFF
         return magic == STMAGIC || magic == OMAGIC ||
                magic == JMAGIC  || magic == DMAGIC ||
                magic == ZMAGIC  || magic == SHMAGIC;
+    }
+
+    static bool IsValidCOFFHeader(COFFHeader header, bool isBigEndian)
+    {
+        // For files without optional headers (opthdrsize == 0), validate by machine type and structure
+        if(header.optionalHeaderSize == 0)
+        {
+            // Check if machine type is valid (non-zero, not obviously garbage)
+            return header.machine != 0 && header.numSections > 0 && header.numSections < 0x1000;
+        }
+
+        // If we have an optional header but magic is 0, still might be valid ECOFF
+        if(header.optionalHeader.magic == 0 && header.optionalHeaderSize > 0)
+        {
+            // Could be ECOFF or other variant with unusual magic
+            return header.machine != 0 && header.numSections > 0 && header.numSections < 0x1000;
+        }
+
+        return false;
     }
 
     static COFFHeader SwapHeader(COFFHeader header)
