@@ -425,7 +425,8 @@ public partial class MainWindowViewModel : ObservableObject
             Name     = v.Name,
             Path     = "",
             VolumeId = v.Id,
-            IconKind = FileIconKind.Volume
+            IconKind = FileIconKind.Volume,
+            IconBytes = v.Icon
         };
 
         root.PropertiesCommand = new AsyncRelayCommand(() => ShowVolumePropertiesAsync(root));

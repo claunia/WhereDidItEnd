@@ -6,6 +6,7 @@ using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using WhereDidItEnd.Database;
 using WhereDidItEnd.Database.Models;
+using WhereDidItEnd.Helpers;
 using WhereDidItEnd.Models;
 using File = WhereDidItEnd.Database.Models.File;
 
@@ -729,6 +730,7 @@ public sealed class ScanService
                                                              VolumeType type, string? description, string? location,
                                                              CancellationToken ct)
     {
+        byte[]? volumeIcon = await VolumeIconHelper.ResolveVolumeIconAsync(rootPath, ct);
         Volume volume;
 
         if(existingVolumeId.HasValue)
@@ -746,6 +748,7 @@ public sealed class ScanService
             if(!string.IsNullOrWhiteSpace(location)) volume.Location       = location;
             volume.Type        = type;
             volume.LastScanned = DateTime.UtcNow;
+            if(volumeIcon != null) volume.Icon = volumeIcon;
         }
         else
         {
@@ -754,7 +757,7 @@ public sealed class ScanService
                 Name           = name,
                 SerialNumber   = serialNumber,
                 LastMountPoint = rootPath,
-                Icon           = null,
+                Icon           = volumeIcon,
                 Type           = type,
                 Description    = description,
                 Location       = location,

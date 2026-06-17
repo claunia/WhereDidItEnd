@@ -168,13 +168,22 @@
                                                           IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}" />
                                             </ContextMenu>
                                         </Grid.ContextMenu>
-                                        <Path Grid.Column="0"
-                                              Data="{Binding IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
+                                        <Grid Grid.Column="0"
                                               Width="16"
-                                              Height="16"
-                                              Fill="{DynamicResource TextSecondary}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                                              Height="16">
+                                            <Image Source="{Binding IconBytes, Converter={StaticResource ByteArrayToBitmapConverter}}"
+                                                   IsVisible="{Binding IconBytes, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                            <Path Data="{Binding IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
+                                                  IsVisible="{Binding IconBytes, Converter={StaticResource ObjectNullConverter}}"
+                                                  Width="16"
+                                                  Height="16"
+                                                  Fill="{DynamicResource TextSecondary}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                        </Grid>
                                         <StackPanel Orientation="Vertical"
                                                     Grid.Column="1"
                                                     HorizontalAlignment="Left"

@@ -16,6 +16,9 @@ public partial class VolumeTreeNode : ObservableObject
     private FileIconKind iconKind = FileIconKind.Folder;
 
     [ObservableProperty]
+    private byte[]? iconBytes;
+
+    [ObservableProperty]
     private string id = string.Empty;
 
     [ObservableProperty]
