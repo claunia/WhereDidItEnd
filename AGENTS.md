@@ -124,6 +124,8 @@ Lessons learned from executable-format work
 - Add one parser-focused test against a real sample and one rejection test for a non-matching file.
 - If a plugin is synchronous in practice, return `Task.FromResult(...)` instead of adding fake async flow.
 - When a format-specific import/export story is heuristic, keep the code conservative and make the information output explicit about what was actually found.
+- For volume icons, separate storage from presentation: populate `Volume.Icon` during scan/import, then make the volume tree render that bitmap first and only fall back to the generic volume glyph when the bitmap is missing.
+- If a scan-time icon source has precedence rules, encode them in one resolver so the UI does not need to guess which source won. `.VolumeIcon.icns` should win over `AUTORUN.INF`, and `AUTORUN.INF` should only be consulted when the ICNS file is absent or unusable.
 
 Contacts and escalation
 -----------------------
@@ -138,4 +140,3 @@ Appendix: useful local commands
 
 ---
 This file is intended to evolve with the project — please update `AGENTS.md` when you add new agent tooling or change workflows.
-
