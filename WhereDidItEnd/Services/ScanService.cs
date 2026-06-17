@@ -332,6 +332,7 @@ public sealed class ScanService
         {
             // Phase 1: discover files
             List<DiscoveredFile> files = await WalkAsync(rootPath, degree, progress, acc, cancellationToken);
+            IReadOnlyList<FolderIconDiscovery> folderIcons = await FolderIconHelper.DiscoverFolderIconsAsync(rootPath, cancellationToken);
             acc.FinalizeDiscovery();
             progress.Report(BuildProgress(acc, mode, true));
 
@@ -347,6 +348,8 @@ public sealed class ScanService
                                                          description,
                                                          location,
                                                          cancellationToken);
+
+            await ReplaceFolderIconsAsync(context, volume, folderIcons, cancellationToken);
 
             // Phase 2: process files (hash + DB write)
             await ProcessAsync(context, volume, files, degree, mode, progress, acc, cancellationToken);
@@ -770,6 +773,27 @@ public sealed class ScanService
         await context.SaveChangesAsync(ct);
 
         return volume;
+    }
+
+    private static async Task ReplaceFolderIconsAsync(WhereDidItEndContext context, Volume volume,
+                                                      IReadOnlyList<FolderIconDiscovery> folderIcons,
+                                                      CancellationToken ct)
+    {
+        await context.FolderIcons.Where(fi => fi.VolumeId == volume.Id).ExecuteDeleteAsync(ct);
+
+        if(folderIcons.Count == 0) return;
+
+        foreach(FolderIconDiscovery icon in folderIcons)
+        {
+            context.FolderIcons.Add(new FolderIcon
+            {
+                VolumeId     = volume.Id,
+                RelativePath = icon.RelativePath,
+                Icon         = icon.IconBytes
+            });
+        }
+
+        await context.SaveChangesAsync(ct);
     }
 
     private static ScanProgress BuildProgress(ProgressAccumulator acc, ScanMode mode, bool isDiscoveryComplete) => new()

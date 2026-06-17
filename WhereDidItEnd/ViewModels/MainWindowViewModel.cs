@@ -383,7 +383,8 @@ public partial class MainWindowViewModel : ObservableObject
                                                      IsDirectory = true,
                                                      Size        = child.SizeBytes,
                                                      Modified    = null,
-                                                     IconKind    = FileIconKind.Folder,
+                                                    IconKind    = FileIconKind.Folder,
+                                                     IconBytes   = child.IconBytes,
                                                      FolderNode  = child
                                                  });
 
@@ -404,6 +405,7 @@ public partial class MainWindowViewModel : ObservableObject
                                               .Include(v => v.FileNodes)
                                               .ThenInclude(fn => fn.FileNodeTags)
                                               .ThenInclude(fnt => fnt.Tag)
+                                              .Include(v => v.FolderIcons)
                                               .ToListAsync();
 
         var refreshed = new ObservableCollection<VolumeTreeNode>();
@@ -419,14 +421,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     private VolumeTreeNode BuildVolumeTree(Volume v)
     {
+        var folderIcons = v.FolderIcons.ToDictionary(fi => fi.RelativePath, fi => fi.Icon, StringComparer.OrdinalIgnoreCase);
+
         var root = new VolumeTreeNode
         {
-            Id       = v.Id.ToString(),
-            Name     = v.Name,
-            Path     = "",
-            VolumeId = v.Id,
-            IconKind = FileIconKind.Volume,
-            IconBytes = v.Icon
+            Id        = v.Id.ToString(),
+            Name      = v.Name,
+            Path      = "",
+            VolumeId  = v.Id,
+            IconKind  = FileIconKind.Volume,
+            IconBytes = v.Icon ?? folderIcons.GetValueOrDefault(string.Empty)
         };
 
         root.PropertiesCommand = new AsyncRelayCommand(() => ShowVolumePropertiesAsync(root));
@@ -437,10 +441,13 @@ public partial class MainWindowViewModel : ObservableObject
             [""] = root
         };
 
+        foreach(string folderPath in folderIcons.Keys.OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+            GetOrCreateFolder(index, folderPath, v.Id, root, folderIcons);
+
         foreach(FileNode fn in v.FileNodes)
         {
             string         dir      = GetDirectory(fn.Path);
-            VolumeTreeNode folder   = GetOrCreateFolder(index, dir, v.Id, root);
+            VolumeTreeNode folder   = GetOrCreateFolder(index, dir, v.Id, root, folderIcons);
             FileItem       fileItem = MapToFileItem(fn);
             folder.Files.Add(fileItem);
 
@@ -460,22 +467,24 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     private static VolumeTreeNode GetOrCreateFolder(Dictionary<string, VolumeTreeNode> index, string path, int volumeId,
-                                                    VolumeTreeNode                     root)
+                                                    VolumeTreeNode                     root,
+                                                    IReadOnlyDictionary<string, byte[]> folderIcons)
     {
         if(index.TryGetValue(path, out VolumeTreeNode? existing)) return existing;
 
         string         parentPath   = GetDirectory(path);
-        VolumeTreeNode parentFolder = GetOrCreateFolder(index, parentPath, volumeId, root);
+        VolumeTreeNode parentFolder = GetOrCreateFolder(index, parentPath, volumeId, root, folderIcons);
 
         string folderName = string.IsNullOrEmpty(path) ? "" : path.Split('/').Last();
 
         var newFolder = new VolumeTreeNode
         {
-            Name     = folderName,
-            Path     = path,
-            VolumeId = volumeId,
-            IconKind = FileIconKind.Folder,
-            Parent   = parentFolder
+            Name      = folderName,
+            Path      = path,
+            VolumeId  = volumeId,
+            IconKind  = FileIconKind.Folder,
+            IconBytes = GetFolderIcon(folderIcons, path),
+            Parent    = parentFolder
         };
 
         parentFolder.Children.Add(newFolder);
@@ -506,4 +515,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         node.Size = FormatHelpers.FormatBytes(node.SizeBytes);
     }
+
+    private static byte[]? GetFolderIcon(IReadOnlyDictionary<string, byte[]> folderIcons, string path) =>
+        folderIcons.TryGetValue(path, out byte[]? icon) ? icon : null;
 }

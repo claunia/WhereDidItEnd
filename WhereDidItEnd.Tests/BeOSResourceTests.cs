@@ -22,7 +22,8 @@
 // THE SOFTWARE.
 
 using Xunit;
-using WhereDidItEnd.Plugins.Executables.BeOS;
+using BeOSResources = WhereDidItEnd.Plugins.Executables.BeOS.Resources;
+using ResourceTypeBlock = WhereDidItEnd.Plugins.Executables.BeOS.ResourceTypeBlock;
 
 namespace WhereDidItEnd.Tests
 {
@@ -37,7 +38,7 @@ namespace WhereDidItEnd.Tests
             invalidData[2] = 0xFF;
             invalidData[3] = 0xFF;
 
-            ResourceTypeBlock[]? result = Resources.Decode(invalidData, false);
+            ResourceTypeBlock[]? result = BeOSResources.Decode(invalidData, false);
 
             Assert.Null(result);
         }
@@ -47,7 +48,7 @@ namespace WhereDidItEnd.Tests
         {
             byte[] emptyData = new byte[0];
 
-            ResourceTypeBlock[]? result = Resources.Decode(emptyData, false);
+            ResourceTypeBlock[]? result = BeOSResources.Decode(emptyData, false);
 
             Assert.Null(result);
         }

@@ -11,6 +11,7 @@ public class WhereDidItEndContext : DbContext
     public WhereDidItEndContext(DbContextOptions<WhereDidItEndContext> options) : base(options) {}
     public DbSet<Volume>       Volumes       { get; set; }
     public DbSet<FileNode>     FileNodes     { get; set; }
+    public DbSet<FolderIcon>   FolderIcons   { get; set; }
     public DbSet<File>         Files         { get; set; }
     public DbSet<Tag>          Tags          { get; set; }
     public DbSet<FileNodeTag>  FileNodeTags  { get; set; }
@@ -39,6 +40,12 @@ public class WhereDidItEndContext : DbContext
                     .HasOne(fn => fn.Volume)
                     .WithMany(v => v.FileNodes)
                     .HasForeignKey(fn => fn.VolumeId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<FolderIcon>()
+                    .HasOne(fi => fi.Volume)
+                    .WithMany(v => v.FolderIcons)
+                    .HasForeignKey(fi => fi.VolumeId)
                     .OnDelete(DeleteBehavior.Cascade);
 
         // File → FileNode: cascade delete (deleting file content removes all instances)
@@ -86,6 +93,12 @@ public class WhereDidItEndContext : DbContext
                      });
 
         modelBuilder.Entity<FileNode>().HasIndex(fn => fn.Comments);
+
+        modelBuilder.Entity<FolderIcon>().HasIndex(fi => new
+         {
+             fi.VolumeId,
+             fi.RelativePath
+         }).IsUnique();
 
         modelBuilder.Entity<File>().HasIndex(f => f.Hash);
         modelBuilder.Entity<File>().HasIndex(f => f.Size);

@@ -1,4 +1,6 @@
-using WhereDidItEnd.Plugins.Executables.BeOS;
+using BeOsIconHelper = WhereDidItEnd.Plugins.Executables.BeOS.IconHelper;
+using BeOsResources = WhereDidItEnd.Plugins.Executables.BeOS.Resources;
+using ResourceTypeBlock = WhereDidItEnd.Plugins.Executables.BeOS.ResourceTypeBlock;
 
 namespace WhereDidItEnd.Plugins.Executables.Elf;
 
@@ -48,7 +50,7 @@ sealed class ElfPlugin : IPlugin
 
                 // Use fallback BeOS icons if none were extracted from resources
                 if(thumbnail == null && icon == null)
-                    (thumbnail, icon) = await IconHelper.LoadBeOsFallbackIconsAsync(cancellationToken);
+                    (thumbnail, icon) = await BeOsIconHelper.LoadBeOsFallbackIconsAsync(cancellationToken);
             }
 
             return new PluginAnalysisResult(true,
@@ -143,10 +145,10 @@ sealed class ElfPlugin : IPlugin
 
                                           if(iconData == null) return (null, null);
 
-                                          ResourceTypeBlock[]? resources = Resources.Decode(iconData);
+                                          ResourceTypeBlock[]? resources = BeOsResources.Decode(iconData);
 
                                           return resources != null
-                                                     ? IconHelper.ExtractIconsFromResources(resources)
+                                                     ? BeOsIconHelper.ExtractIconsFromResources(resources)
                                                      : (null, null);
                                       }
                                       catch

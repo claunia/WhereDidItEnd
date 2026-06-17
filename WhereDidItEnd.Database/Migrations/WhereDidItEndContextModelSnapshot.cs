@@ -192,6 +192,32 @@ namespace WhereDidItEnd.Database.Migrations
                     b.ToTable("FileNodeTags");
                 });
 
+            modelBuilder.Entity("WhereDidItEnd.Database.Models.FolderIcon", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Icon")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("VolumeId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VolumeId", "RelativePath")
+                        .IsUnique();
+
+                    b.ToTable("FolderIcons");
+                });
+
             modelBuilder.Entity("WhereDidItEnd.Database.Models.Tag", b =>
                 {
                     b.Property<long>("Id")
@@ -385,6 +411,17 @@ namespace WhereDidItEnd.Database.Migrations
                     b.Navigation("Tag");
                 });
 
+            modelBuilder.Entity("WhereDidItEnd.Database.Models.FolderIcon", b =>
+                {
+                    b.HasOne("WhereDidItEnd.Database.Models.Volume", "Volume")
+                        .WithMany("FolderIcons")
+                        .HasForeignKey("VolumeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Volume");
+                });
+
             modelBuilder.Entity("WhereDidItEnd.Database.Models.File", b =>
                 {
                     b.Navigation("FileNodes");
@@ -403,6 +440,8 @@ namespace WhereDidItEnd.Database.Migrations
             modelBuilder.Entity("WhereDidItEnd.Database.Models.Volume", b =>
                 {
                     b.Navigation("FileNodes");
+
+                    b.Navigation("FolderIcons");
                 });
 #pragma warning restore 612, 618
         }

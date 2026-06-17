@@ -22,4 +22,5 @@ public sealed class Volume
     public string?    Location    { get; set; }
 
     public ICollection<FileNode> FileNodes { get; set; } = [];
+    public ICollection<FolderIcon> FolderIcons { get; set; } = [];
 }

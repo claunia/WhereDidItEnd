@@ -23,11 +23,107 @@
 
 using System.Runtime.InteropServices;
 using ImageMagick;
+using WhereDidItEnd.Plugins.Executables.Pe;
 
 namespace WhereDidItEnd.Plugins.Executables.Windows;
 
 public static class IconHelper
 {
+    public static byte[]? ExtractIconFromResources(PE.ResourceNode resourceRoot, int iconIndex)
+    {
+        if(resourceRoot?.children == null) return null;
+
+        PE.ResourceNode? rtGroupIcon =
+            resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_GROUP_ICON);
+
+        if(rtGroupIcon?.children == null || rtGroupIcon.children.Length == 0) return null;
+
+        PE.ResourceNode? rtIcon = resourceRoot.children.FirstOrDefault(r => r.id == (uint)ResourceTypes.RT_ICON);
+
+        if(rtIcon?.children == null || rtIcon.children.Length == 0) return null;
+
+        int groupIndex = iconIndex < 0 ? 0 : Math.Min(iconIndex, rtGroupIcon.children.Length - 1);
+        PE.ResourceNode? groupIconDirNode = rtGroupIcon.children[groupIndex];
+
+        if(groupIconDirNode?.children == null || groupIconDirNode.children.Length == 0) return null;
+
+        PE.ResourceNode groupIconNode = groupIconDirNode.children[0];
+
+        int headerSize = Marshal.SizeOf(typeof(GrpIconDir));
+        int entrySize  = Marshal.SizeOf(typeof(GrpIconDirEntry));
+
+        if(groupIconNode.data == null || groupIconNode.data.Length < headerSize + entrySize) return null;
+
+        IntPtr ptr = Marshal.AllocHGlobal(groupIconNode.data.Length);
+
+        try
+        {
+            Marshal.Copy(groupIconNode.data, 0, ptr, groupIconNode.data.Length);
+
+            var dir = (GrpIconDir)Marshal.PtrToStructure(ptr, typeof(GrpIconDir));
+
+            if(dir.count == 0) return null;
+
+            // Pick best entry in the selected icon group: highest bit depth, then largest area.
+            GrpIconDirEntry best      = default;
+            int             bestScore = -1;
+
+            for(var i = 0; i < dir.count; i++)
+            {
+                var entry =
+                    (GrpIconDirEntry)Marshal.PtrToStructure(new IntPtr(ptr.ToInt64() + headerSize + i * entrySize),
+                                                            typeof(GrpIconDirEntry));
+
+                int w     = entry.width  == 0 ? 256 : entry.width;
+                int h     = entry.height == 0 ? 256 : entry.height;
+                int score = entry.bitCount * 10000 + w * h;
+
+                if(score > bestScore)
+                {
+                    bestScore = score;
+                    best      = entry;
+                }
+            }
+
+            PE.ResourceNode? iconDir = rtIcon.children.FirstOrDefault(c => c.id == best.id);
+
+            if(iconDir?.children == null || iconDir.children.Length == 0) return null;
+
+            PE.ResourceNode? iconNode = iconDir.children[0];
+
+            if(iconNode?.data == null) return null;
+
+            byte[] iconData = DecodeDib(iconNode.data);
+
+            return iconData;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDir
+    {
+        public ushort reserved;
+        public ushort type;
+        public ushort count;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct GrpIconDirEntry
+    {
+        public byte   width;
+        public byte   height;
+        public byte   colorCount;
+        public byte   reserved;
+        public ushort planes;
+        public ushort bitCount;
+        public uint   bytesInRes;
+        public ushort id;
+    }
+
     public static byte[]? DecodeDib(byte[] dibData)
     {
         if(dibData.Length < Marshal.SizeOf(typeof(BitmapInfoHeader))) return null;
