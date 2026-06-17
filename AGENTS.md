@@ -116,6 +116,15 @@ Troubleshooting
 - Tests fail after agent changes: run `dotnet test` and inspect failing test stack traces; revert the agent changes if necessary and iterate.
 - Agent couldn't find files: ensure paths are relative to repository root and pass absolute paths when required.
 
+Lessons learned from executable-format work
+-------------------------------------------
+- Prefer a real sample file plus source-backed references before adding a new executable parser; extension names are not enough.
+- Confirm the parser can explain the sample's actual on-disk structure, then backfill richer metadata such as segments, overlays, imports, exports, and strings.
+- Keep executable plugins ordered so specific parsers run before generic fallbacks, and document the UniqueId alongside the plugin entry.
+- Add one parser-focused test against a real sample and one rejection test for a non-matching file.
+- If a plugin is synchronous in practice, return `Task.FromResult(...)` instead of adding fake async flow.
+- When a format-specific import/export story is heuristic, keep the code conservative and make the information output explicit about what was actually found.
+
 Contacts and escalation
 -----------------------
 For design or policy decisions, open an issue or contact the repository maintainers in the usual channels. Treat agent suggestions as draft proposals until reviewed by a human maintainer.
@@ -129,5 +138,4 @@ Appendix: useful local commands
 
 ---
 This file is intended to evolve with the project — please update `AGENTS.md` when you add new agent tooling or change workflows.
-
 

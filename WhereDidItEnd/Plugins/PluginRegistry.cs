@@ -14,6 +14,9 @@ public static partial class PluginRegistry
     // MzPlugin's UniqueId (Plugins/Executables/Mz/MzPlugin.cs).
     private static readonly Guid MzPluginId = new("550e8400-e29b-41d4-a716-446655440011");
 
+    // AifPlugin's UniqueId (Plugins/Executables/Aif/AifPlugin.cs).
+    private static readonly Guid AifPluginId = new("550e8400-e29b-41d4-a716-446655440012");
+
     // NePlugin's UniqueId (Plugins/Executables/Ne/NePlugin.cs).
     private static readonly Guid NePluginId = new("a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d");
 
@@ -40,6 +43,7 @@ public static partial class PluginRegistry
             MoveToFront(ElfPluginId);
             MoveToFront(NePluginId);
             MoveToFront(MzPluginId);
+            MoveToEnd(AifPluginId);
             MoveToEnd(TextFilePluginId);
 
             _initialized = true;
