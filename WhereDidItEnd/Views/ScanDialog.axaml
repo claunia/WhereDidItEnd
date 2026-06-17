@@ -3,7 +3,7 @@
         xmlns:vm="using:WhereDidItEnd.ViewModels"
         x:Class="WhereDidItEnd.Views.ScanDialog"
         x:DataType="vm:ScanDialogViewModel"
-        Title="Scan Folder"
+        Title="Import Folder"
         Width="540"
         Height="480"
         WindowStartupLocation="CenterOwner"
@@ -82,21 +82,24 @@
                            Foreground="{DynamicResource TextSecondary}"
                            FontSize="12" />
 
-                <!-- Single-threaded mode: show current file details -->
+                <!-- Single-threaded mode: show current file details (only after counting is done) -->
                 <StackPanel Spacing="8"
                             IsVisible="{Binding !IsMultiThreaded}"
                             Margin="0,12,0,0">
-                    <TextBlock Text="Current File"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimary}" />
-                    <ProgressBar Value="{Binding CurrentFileProgressPercent, FallbackValue=0}"
-                                 Minimum="0"
-                                 Maximum="100"
-                                 Height="20" />
-                    <TextBlock Text="{Binding CurrentFileText}"
-                               Foreground="{DynamicResource TextSecondary}"
-                               FontSize="11"
-                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Spacing="8"
+                                IsVisible="{Binding !IsCountingFiles}">
+                        <TextBlock Text="Current File"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <ProgressBar Value="{Binding CurrentFileProgressPercent, FallbackValue=0}"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Height="20" />
+                        <TextBlock Text="{Binding CurrentFileText}"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   FontSize="11"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Multi-threaded mode: show status -->
@@ -122,8 +125,8 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">
-            <Button Content="Start Scan"
-                    Command="{Binding StartScanCommand}"
+            <Button Content="Start Import"
+                    Command="{Binding StartImportCommand}"
                     IsVisible="{Binding State, Converter={StaticResource ScanStateEqualityConverter}, ConverterParameter=Setup}"
                     Background="{DynamicResource AccentPrimary}"
                     Foreground="White"

@@ -71,7 +71,15 @@ public partial class MainWindowViewModel : ObservableObject
                           ? $"WhereDidItEnd - {Path.GetFileName(DatabaseService.Instance.FilePath)}"
                           : "WhereDidItEnd";
 
-        if(IsDatabaseOpen) _ = RefreshVolumesAsync();
+        if(IsDatabaseOpen)
+            _ = RefreshVolumesAsync();
+        else
+        {
+            Volumes.Clear();
+            CurrentFiles.Clear();
+            BreadcrumbTrail.Clear();
+            SelectedFile = null;
+        }
     }
 
     partial void OnIsDarkModeChanged(bool value)
@@ -225,7 +233,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task ScanFolderAsync()
+    public async Task ImportFolderAsync()
     {
         TopLevel? topLevel = GetTopLevel();
 
@@ -265,7 +273,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         RebuildBreadcrumb(node);
         RebuildCurrentFiles(node);
-    }
+    }/
 
     [RelayCommand]
     public void NavigateFile(FileItem item)
@@ -286,6 +294,8 @@ public partial class MainWindowViewModel : ObservableObject
             trail.Insert(0, current);
             current = current.Parent;
         }
+
+        for(var i = 0; i < trail.Count; i++) trail[i].IsFirst = i == 0;
 
         BreadcrumbTrail = new ObservableCollection<VolumeTreeNode>(trail);
     }
@@ -318,14 +328,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
         WhereDidItEndContext context = DatabaseService.Instance.Context;
 
-        List<Volume> dbVolumes =
-            await context.Volumes
-                .Include(v => v.FileNodes)
-                .ThenInclude(fn => fn.File)
-                .Include(v => v.FileNodes)
-                .ThenInclude(fn => fn.FileNodeTags)
-                .ThenInclude(fnt => fnt.Tag)
-                .ToListAsync();
+        List<Volume> dbVolumes = await context.Volumes.Include(v => v.FileNodes)
+                                              .ThenInclude(fn => fn.File)
+                                              .Include(v => v.FileNodes)
+                                              .ThenInclude(fn => fn.FileNodeTags)
+                                              .ThenInclude(fnt => fnt.Tag)
+                                              .ToListAsync();
 
         var refreshed = new ObservableCollection<VolumeTreeNode>();
 
@@ -410,6 +418,7 @@ public partial class MainWindowViewModel : ObservableObject
         Modified       = fn.LastModified,
         FileType       = fn.File.Type,
         MimeType       = fn.File.MimeType,
+        Information    = fn.File.Information ?? string.Empty,
         IconBytes      = fn.File.Icon,
         ThumbnailBytes = fn.File.Thumbnail,
         IconKind       = FileIconHelper.GetIconKind(fn.Filename, false, fn.File.MimeType),

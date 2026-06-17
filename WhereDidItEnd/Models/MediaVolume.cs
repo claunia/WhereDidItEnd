@@ -21,6 +21,9 @@ public partial class VolumeTreeNode : ObservableObject
     private bool isExpanded;
 
     [ObservableProperty]
+    private bool isFirst;
+
+    [ObservableProperty]
     private string name = string.Empty;
 
     [ObservableProperty]

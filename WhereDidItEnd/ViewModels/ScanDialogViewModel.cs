@@ -25,6 +25,9 @@ public partial class ScanDialogViewModel : ViewModelBase
     private string detectedName = "";
     [ObservableProperty]
     private string filesProcessedText = "";
+
+    [ObservableProperty]
+    private bool isCountingFiles = true;
     [ObservableProperty]
     private bool isMultiThreaded;
 
@@ -62,7 +65,7 @@ public partial class ScanDialogViewModel : ViewModelBase
     public ScanResult? Result       { get; private set; }
 
     [RelayCommand]
-    public async Task StartScanAsync()
+    public async Task StartImportAsync()
     {
         State = ScanState.Scanning;
 
@@ -137,11 +140,13 @@ public partial class ScanDialogViewModel : ViewModelBase
 
         if(!p.IsDiscoveryComplete)
         {
+            IsCountingFiles        = true;
             IsOverallIndeterminate = true;
             FilesProcessedText     = $"Discovering files... ({p.FilesDiscovered} found)";
         }
         else
         {
+            IsCountingFiles        = false;
             IsOverallIndeterminate = false;
             double percent = p.TotalFiles > 0 ? (double)p.FilesProcessed / p.TotalFiles * 100 : 0;
             OverallProgressPercent = percent;
