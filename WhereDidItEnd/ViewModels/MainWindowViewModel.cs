@@ -264,6 +264,34 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task ShowVolumePropertiesAsync(VolumeTreeNode node)
+    {
+        if(!DatabaseService.Instance.IsOpen) return;
+
+        WhereDidItEndContext context = DatabaseService.Instance.Context;
+
+        Volume? volume = await context.Volumes.AsNoTracking().Include(v => v.FileNodes)
+                                    .FirstOrDefaultAsync(v => v.Id == node.VolumeId);
+
+        if(volume is null)
+        {
+            await DialogService.ShowErrorAsync("Volume Not Found", "The selected volume could not be found in the database.");
+            return;
+        }
+
+        var dialog = new VolumePropertiesDialog
+        {
+            DataContext = new VolumePropertiesDialogViewModel(volume)
+        };
+
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel is Window owner) await dialog.ShowDialog(owner);
+
+        if(DatabaseService.Instance.IsOpen) await RefreshVolumesAsync();
+    }
+
+    [RelayCommand]
     public void ShowNode(VolumeTreeNode node)
     {
         for(VolumeTreeNode? n = node.Parent; n != null; n = n.Parent) n.IsExpanded = true;
@@ -346,7 +374,7 @@ public partial class MainWindowViewModel : ObservableObject
         Volumes = refreshed;
     }
 
-    private static VolumeTreeNode BuildVolumeTree(Volume v)
+    private VolumeTreeNode BuildVolumeTree(Volume v)
     {
         var root = new VolumeTreeNode
         {
@@ -356,6 +384,8 @@ public partial class MainWindowViewModel : ObservableObject
             VolumeId = v.Id,
             IconKind = FileIconKind.Volume
         };
+
+        root.PropertiesCommand = new AsyncRelayCommand(() => ShowVolumePropertiesAsync(root));
 
         var index = new Dictionary<string, VolumeTreeNode>
         {

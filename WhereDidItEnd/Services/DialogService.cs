@@ -6,6 +6,14 @@ namespace WhereDidItEnd.Services;
 
 public static class DialogService
 {
+    public static async Task<ButtonResult> ShowYesNoCancelAsync(string title, string message)
+    {
+        IMsBox<ButtonResult> box =
+            MessageBoxManager.GetMessageBoxStandard(title, message, ButtonEnum.YesNoCancel, Icon.Question);
+
+        return await box.ShowAsync();
+    }
+
     public static async Task<bool> ShowYesNoAsync(string title, string message)
     {
         IMsBox<ButtonResult> box =

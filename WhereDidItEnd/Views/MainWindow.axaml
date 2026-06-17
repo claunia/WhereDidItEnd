@@ -157,9 +157,10 @@
                                           ColumnSpacing="8"
                                           Height="32">
                                         <Grid.ContextMenu>
-                                            <ContextMenu>
+                                            <ContextMenu IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}">
                                                 <MenuItem Header="Properties"
-                                                          IsEnabled="False" />
+                                                          Command="{Binding PropertiesCommand}"
+                                                          IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}" />
                                             </ContextMenu>
                                         </Grid.ContextMenu>
                                         <Path Grid.Column="0"

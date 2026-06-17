@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace WhereDidItEnd.Models;
@@ -36,4 +37,6 @@ public partial class VolumeTreeNode : ObservableObject
     public ulong SizeBytes { get; set; }
 
     public VolumeTreeNode? Parent { get; set; }
+
+    public ICommand? PropertiesCommand { get; set; }
 }
