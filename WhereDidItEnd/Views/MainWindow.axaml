@@ -20,9 +20,10 @@
         <vm:MainWindowViewModel />
     </Design.DataContext>
 
-    <DockPanel Background="{DynamicResource BackgroundColor}">
+    <Grid Background="{DynamicResource BackgroundColor}"
+          RowDefinitions="Auto,*">
         <!-- Menu Bar -->
-        <Border DockPanel.Dock="Top"
+        <Border Grid.Row="0"
                 Background="{DynamicResource SurfaceColor}"
                 BorderBrush="{DynamicResource BorderColor}"
                 BorderThickness="0,0,0,1"
@@ -113,7 +114,8 @@
         </Border>
 
         <!-- Main Content: resizable three-column layout -->
-        <Grid RowDefinitions="*"
+        <Grid Grid.Row="1"
+              RowDefinitions="*"
               ColumnDefinitions="280,4,1*,4,320"
               KeyboardNavigation.TabNavigation="Cycle">
 
@@ -160,6 +162,9 @@
                                             <ContextMenu IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}">
                                                 <MenuItem Header="Properties"
                                                           Command="{Binding PropertiesCommand}"
+                                                          IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}" />
+                                                <MenuItem Header="Remove Volume"
+                                                          Command="{Binding RemoveCommand}"
                                                           IsVisible="{Binding Parent, Converter={StaticResource ObjectNullConverter}}" />
                                             </ContextMenu>
                                         </Grid.ContextMenu>
@@ -476,5 +481,47 @@
                 </Grid>
             </Border>
         </Grid>
-    </DockPanel>
+
+        <ItemsControl ItemsSource="{Binding Notifications.Notifications}"
+                      Grid.RowSpan="2"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top"
+                      Margin="16,84,16,16"
+                      MaxWidth="380"
+                      IsHitTestVisible="True">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:NotificationViewModel">
+                    <Border Background="{DynamicResource CardColor}"
+                            BorderBrush="{Binding AccentBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,10"
+                            Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding Message}"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Type}"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           FontSize="10"
+                                           IsVisible="False" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="x"
+                                    Command="{Binding $parent[ItemsControl].DataContext.Notifications.DismissCommand}"
+                                    CommandParameter="{Binding}"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource TextSecondary}"
+                                    BorderThickness="0"
+                                    Padding="0"
+                                    MinWidth="20"
+                                    MinHeight="20" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
 </Window>

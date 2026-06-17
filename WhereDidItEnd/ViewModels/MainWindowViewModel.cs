@@ -40,6 +40,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<VolumeTreeNode> volumes = new();
 
+    public NotificationService Notifications { get; } = new();
+
     [ObservableProperty]
     private string windowTitle = "WhereDidItEnd";
 
@@ -292,6 +294,47 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task RemoveVolumeAsync(VolumeTreeNode node)
+    {
+        if(!DatabaseService.Instance.IsOpen || node.Parent is not null) return;
+
+        bool confirmed = await DialogService.ShowYesNoAsync("Remove Volume",
+                                                            $"Remove '{node.Name}' from the database? This will delete all of its file records.");
+
+        if(!confirmed) return;
+
+        try
+        {
+            WhereDidItEndContext context = DatabaseService.Instance.Context;
+            Volume? volume = await context.Volumes.FirstOrDefaultAsync(v => v.Id == node.VolumeId);
+
+            if(volume is null)
+            {
+                await DialogService.ShowErrorAsync("Volume Not Found", "The selected volume could not be found in the database.");
+                return;
+            }
+
+            context.Volumes.Remove(volume);
+            await context.SaveChangesAsync();
+            Notifications.Show($"{node.Name} was removed from the database.", "success");
+
+            if(SelectedNode?.VolumeId == node.VolumeId)
+            {
+                SelectedNode = null;
+                SelectedFile = null;
+                BreadcrumbTrail.Clear();
+                CurrentFiles.Clear();
+            }
+
+            await RefreshVolumesAsync();
+        }
+        catch(Exception ex)
+        {
+            await DialogService.ShowErrorAsync("Could Not Remove Volume", ex.Message);
+        }
+    }
+
+    [RelayCommand]
     public void ShowNode(VolumeTreeNode node)
     {
         for(VolumeTreeNode? n = node.Parent; n != null; n = n.Parent) n.IsExpanded = true;
@@ -386,6 +429,7 @@ public partial class MainWindowViewModel : ObservableObject
         };
 
         root.PropertiesCommand = new AsyncRelayCommand(() => ShowVolumePropertiesAsync(root));
+        root.RemoveCommand     = new AsyncRelayCommand(() => RemoveVolumeAsync(root));
 
         var index = new Dictionary<string, VolumeTreeNode>
         {

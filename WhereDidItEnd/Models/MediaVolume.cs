@@ -39,4 +39,6 @@ public partial class VolumeTreeNode : ObservableObject
     public VolumeTreeNode? Parent { get; set; }
 
     public ICommand? PropertiesCommand { get; set; }
+
+    public ICommand? RemoveCommand { get; set; }
 }
