@@ -76,13 +76,14 @@
                     </Menu>
                     <Button Content="Settings"
                             Background="Transparent"
-                            Foreground="{DynamicResource TextPrimary}" />
+                            Foreground="{DynamicResource TextPrimary}"
+                            Command="{Binding OpenSettingsCommand}" />
                     <Button Content="Help"
                             Background="Transparent"
                             Foreground="{DynamicResource TextPrimary}" />
                 </StackPanel>
 
-                <!-- Right: Theme Toggle and Search -->
+                <!-- Right: Search -->
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             Spacing="12">
@@ -96,18 +97,6 @@
                             IsEnabled="{Binding IsDatabaseOpen}"
                             ToolTip.Tip="Search">
                         <TextBlock Text="🔍"
-                                   FontSize="16"
-                                   VerticalAlignment="Center"
-                                   HorizontalAlignment="Center" />
-                    </Button>
-                    <Button Width="40"
-                            Height="40"
-                            Background="Transparent"
-                            BorderThickness="1"
-                            BorderBrush="{DynamicResource BorderColor}"
-                            CornerRadius="8"
-                            Command="{Binding ToggleDarkModeCommand}">
-                        <TextBlock Text="{Binding IsDarkMode, Converter={StaticResource ThemeIconConverter}}"
                                    FontSize="16"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Center" />

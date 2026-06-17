@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WhereDidItEnd.ViewModels"
+        xmlns:models="using:WhereDidItEnd.Models"
+        x:Class="WhereDidItEnd.Views.SettingsDialog"
+        x:DataType="vm:SettingsDialogViewModel"
+        Title="Settings"
+        Width="420"
+        Height="190"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+
+    <Design.DataContext>
+        <vm:SettingsDialogViewModel />
+    </Design.DataContext>
+
+    <Grid Margin="16"
+          RowDefinitions="*,Auto"
+          RowSpacing="16">
+        <StackPanel Spacing="8">
+            <TextBlock Text="Appearance"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource TextPrimary}" />
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Theme"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontWeight="Bold" />
+                <ComboBox ItemsSource="{Binding ThemeModes}"
+                          SelectedItem="{Binding SelectedThemeMode, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:ThemeModeOption">
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="OK"
+                    Command="{Binding OkCommand}"
+                    Background="{DynamicResource AccentPrimary}"
+                    Foreground="White"
+                    CornerRadius="6"
+                    MinWidth="90" />
+            <Button Content="Cancel"
+                    Command="{Binding CancelCommand}"
+                    Background="Transparent"
+                    Foreground="{DynamicResource TextPrimary}"
+                    CornerRadius="6"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderColor}"
+                    MinWidth="90" />
+        </StackPanel>
+    </Grid>
+</Window>

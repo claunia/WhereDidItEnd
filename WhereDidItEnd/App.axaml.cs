@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using WhereDidItEnd.Models;
 using WhereDidItEnd.Plugins.Magic;
 using WhereDidItEnd.Services;
 using WhereDidItEnd.ViewModels;
@@ -17,12 +18,18 @@ public class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        AppSettings settings = SettingsService.Instance.Load();
+        ThemeService.Instance.Apply(settings.ThemeMode);
+
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            var mainWindow = new MainWindow
             {
                 DataContext = new MainWindowViewModel()
             };
+
+            desktop.MainWindow = mainWindow;
+            mainWindow.Show();
 
             desktop.Exit += (_, _) =>
             {

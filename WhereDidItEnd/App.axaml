@@ -16,7 +16,6 @@
             <StreamGeometry x:Key="ImportIconGeometry">M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z</StreamGeometry>
 
             <!-- Converters -->
-            <conv:ThemeIconConverter x:Key="ThemeIconConverter" />
             <conv:ObjectNullConverter x:Key="ObjectNullConverter" />
             <conv:ScanStateEqualityConverter x:Key="ScanStateEqualityConverter" />
             <conv:ByteArrayToBitmapConverter x:Key="ByteArrayToBitmapConverter" />

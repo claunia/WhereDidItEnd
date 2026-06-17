@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Styling;
+using WhereDidItEnd.Models;
 
 namespace WhereDidItEnd.Services;
 
@@ -7,21 +8,31 @@ public class ThemeService
 {
     private static ThemeService? _instance;
 
-    private       ThemeVariant _currentTheme = ThemeVariant.Light;
+    private ThemeMode _currentThemeMode = ThemeMode.System;
+
     public static ThemeService Instance => _instance ??= new ThemeService();
 
-    public ThemeVariant CurrentTheme
+    public ThemeMode CurrentThemeMode
     {
-        get => _currentTheme;
+        get => _currentThemeMode;
         set
         {
-            _currentTheme                              = value;
-            Application.Current!.RequestedThemeVariant = value;
+            _currentThemeMode = value;
+            Apply(value);
         }
     }
 
-    public void ToggleTheme()
+    public void Apply(ThemeMode themeMode)
     {
-        CurrentTheme = CurrentTheme == ThemeVariant.Light ? ThemeVariant.Dark : ThemeVariant.Light;
+        _currentThemeMode = themeMode;
+
+        if(Application.Current is not {} app) return;
+
+        app.RequestedThemeVariant = themeMode switch
+        {
+            ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.Dark  => ThemeVariant.Dark,
+            _               => ThemeVariant.Default
+        };
     }
 }

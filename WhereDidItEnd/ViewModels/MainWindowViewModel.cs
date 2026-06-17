@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
-using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
@@ -24,9 +23,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private ObservableCollection<FileItem> currentFiles = new();
-
-    [ObservableProperty]
-    private bool isDarkMode;
 
     [ObservableProperty]
     private bool isDatabaseOpen;
@@ -84,11 +80,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    partial void OnIsDarkModeChanged(bool value)
-    {
-        if(Application.Current is {} app) app.RequestedThemeVariant = value ? ThemeVariant.Dark : ThemeVariant.Light;
-    }
-
     partial void OnSelectedNodeChanged(VolumeTreeNode? value)
     {
         if(value != null) ShowNode(value);
@@ -103,12 +94,6 @@ public partial class MainWindowViewModel : ObservableObject
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: {} window }
             ? window
             : null;
-
-    [RelayCommand]
-    public void ToggleDarkMode()
-    {
-        IsDarkMode = !IsDarkMode;
-    }
 
     [RelayCommand]
     public async Task NewDatabaseAsync()
@@ -278,6 +263,36 @@ public partial class MainWindowViewModel : ObservableObject
         TopLevel? topLevel = GetTopLevel();
 
         if(topLevel is Window owner) await dialog.ShowDialog(owner);
+    }
+
+    [RelayCommand]
+    public async Task OpenSettingsAsync()
+    {
+        var viewModel = new SettingsDialogViewModel(new AppSettings
+        {
+            ThemeMode = SettingsService.Instance.Current.ThemeMode
+        });
+
+        var dialog = new SettingsDialog
+        {
+            DataContext = viewModel
+        };
+
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel is not Window owner) return;
+
+        bool accepted = await dialog.ShowDialog<bool>(owner);
+
+        if(!accepted) return;
+
+        var settings = new AppSettings
+        {
+            ThemeMode = viewModel.ThemeMode
+        };
+
+        await SettingsService.Instance.SaveAsync(settings);
+        ThemeService.Instance.Apply(settings.ThemeMode);
     }
 
     [RelayCommand]
