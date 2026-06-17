@@ -146,6 +146,13 @@ public class MagicIntegrationTests
     }
 
     [Fact]
+    public void IdentifyMachOUniversal()
+    {
+        (string desc, string? mime) = IdentifyFile("executable/mach-o/multi/aclock-aa-osx");
+        Assert.StartsWith("Mach-O universal binary with 2 architectures:", desc);
+    }
+
+    [Fact]
     public void IdentifyWinPE()
     {
         (string desc, string? mime) = IdentifyFile("executable/pe/windows/posix/ia32/aclock-i386-interix");
