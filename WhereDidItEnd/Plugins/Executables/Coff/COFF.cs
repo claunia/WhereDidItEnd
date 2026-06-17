@@ -96,6 +96,8 @@ public partial class COFF
                     }
                 }
             }
+
+            return;
         }
 
         // Try standard COFF at position 0

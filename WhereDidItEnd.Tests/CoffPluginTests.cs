@@ -8,6 +8,7 @@ namespace WhereDidItEnd.Tests;
 public class CoffPluginTests
 {
     private const string TestFilesRoot = "../../../../WhereDidItEnd.Tests/files/executable/coff";
+    private const string ExecutableFilesRoot = "../../../../WhereDidItEnd.Tests/files/executable";
 
     private readonly CoffPlugin _plugin = new();
 
@@ -107,6 +108,18 @@ public class CoffPluginTests
     public async Task NonCoffFile_NotRecognized()
     {
         var result = await _plugin.AnalyzeAsync("/etc/hostname", CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
+    [Theory]
+    [InlineData("pe/windows/console/ia32/aclock-i386-win32.exe")]
+    [InlineData("le/dos4gw/hello.exe")]
+    [InlineData("lx/os2/console/hello.exe")]
+    [InlineData("ne/windows/gui/win31.exe")]
+    public async Task ExtendedMzExecutable_NotRecognizedAsCoff(string relativePath)
+    {
+        var result = await _plugin.AnalyzeAsync($"{ExecutableFilesRoot}/{relativePath}", CancellationToken.None);
 
         Assert.Null(result);
     }

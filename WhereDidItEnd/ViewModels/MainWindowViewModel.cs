@@ -273,7 +273,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         RebuildBreadcrumb(node);
         RebuildCurrentFiles(node);
-    }/
+    }
 
     [RelayCommand]
     public void NavigateFile(FileItem item)
