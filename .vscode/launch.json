@@ -5,7 +5,7 @@
             "name": "WhereDidItEnd",
             "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceFolder}/WhereDidItEnd/bin/Debug/net8.0/WhereDidItEnd.dll",
+            "program": "${workspaceFolder}/WhereDidItEnd/bin/Debug/net10.0/WhereDidItEnd.dll",
             "args": [],
             "cwd": "${workspaceFolder}/WhereDidItEnd",
             "stopAtEntry": false,
