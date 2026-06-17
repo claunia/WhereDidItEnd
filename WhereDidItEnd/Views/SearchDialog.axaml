@@ -1,0 +1,479 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WhereDidItEnd.ViewModels"
+        xmlns:models="using:WhereDidItEnd.Models"
+        x:Class="WhereDidItEnd.Views.SearchDialog"
+        x:DataType="vm:SearchDialogViewModel"
+        Title="Search"
+        Width="1180"
+        Height="760"
+        MinWidth="900"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True">
+
+    <Design.DataContext>
+        <vm:SearchDialogViewModel />
+    </Design.DataContext>
+
+    <Grid Background="{DynamicResource BackgroundColor}"
+          RowDefinitions="Auto,*"
+          RowSpacing="0">
+        <Border Grid.Row="0"
+                Background="{DynamicResource SurfaceColor}"
+                BorderBrush="{DynamicResource BorderColor}"
+                BorderThickness="0,0,0,1"
+                Padding="16,14">
+            <Grid RowDefinitions="Auto,Auto,Auto"
+                  RowSpacing="12">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                      ColumnSpacing="10">
+                    <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Watermark="Search volumes, paths, file information, tags, EXIF, hashes..."
+                             FontSize="15"
+                             Height="42"
+                             VerticalContentAlignment="Center" />
+
+                    <ToggleButton Grid.Column="1"
+                                  IsChecked="{Binding IsAdvancedVisible, Mode=TwoWay}"
+                                  Height="42"
+                                  Padding="14,0"
+                                  Background="Transparent"
+                                  Foreground="{DynamicResource TextPrimary}"
+                                  BorderBrush="{DynamicResource BorderColor}"
+                                  BorderThickness="1"
+                                  CornerRadius="6"
+                                  HorizontalContentAlignment="Center"
+                                  VerticalContentAlignment="Center">
+                        <TextBlock Text="Advanced" />
+                    </ToggleButton>
+
+                    <Button Grid.Column="2"
+                            Command="{Binding ClearCommand}"
+                            Height="42"
+                            Padding="14,0"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextPrimary}"
+                            BorderBrush="{DynamicResource BorderColor}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            Content="Clear" />
+
+                    <Button Grid.Column="3"
+                            Command="{Binding CloseCommand}"
+                            Height="42"
+                            Padding="14,0"
+                            Background="{DynamicResource AccentPrimary}"
+                            Foreground="White"
+                            CornerRadius="6"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            Content="Close" />
+                </Grid>
+
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="*,Auto"
+                      ColumnSpacing="12">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="12"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <ProgressBar IsIndeterminate="True"
+                                     Width="96"
+                                     Height="4"
+                                     IsVisible="{Binding IsSearching}" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding ResultCountText}"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <Border Grid.Row="2"
+                        IsVisible="{Binding IsAdvancedVisible}"
+                        Background="{DynamicResource CardColor}"
+                        BorderBrush="{DynamicResource BorderColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="10"
+                        Margin="0,4,0,0">
+                    <Grid RowDefinitions="Auto,Auto"
+                          RowSpacing="8">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="8"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="Match"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding Combiners}"
+                                      SelectedItem="{Binding Combiner, Mode=TwoWay}"
+                                      MinWidth="90">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumHumanizeConverter}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="criteria"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       VerticalAlignment="Center" />
+                            <Button Command="{Binding AddCriterionCommand}"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource TextPrimary}"
+                                    BorderBrush="{DynamicResource BorderColor}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Content="+ Add" />
+                        </StackPanel>
+
+                        <ItemsControl Grid.Row="1"
+                                      ItemsSource="{Binding Criteria}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:SearchCriterion">
+                                    <Grid ColumnDefinitions="190,140,*,*,Auto"
+                                          ColumnSpacing="8"
+                                          Margin="0,0,0,6">
+                                        <ComboBox ItemsSource="{Binding $parent[Window].DataContext.SearchableFields}"
+                                                  SelectedItem="{Binding Field, Mode=TwoWay}"
+                                                  VerticalAlignment="Center">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource EnumHumanizeConverter}}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding $parent[Window].DataContext.Operators}"
+                                                  SelectedItem="{Binding Operator, Mode=TwoWay}"
+                                                  VerticalAlignment="Center">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource EnumHumanizeConverter}}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBox Grid.Column="2"
+                                                 Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 Watermark="Value"
+                                                 VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="3"
+                                                 Text="{Binding SecondValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 Watermark="Second value"
+                                                 VerticalAlignment="Center" />
+                                        <Button Grid.Column="4"
+                                                Command="{Binding $parent[Window].DataContext.RemoveCriterionCommand}"
+                                                CommandParameter="{Binding .}"
+                                                Background="Transparent"
+                                                Foreground="{DynamicResource TextPrimary}"
+                                                BorderBrush="{DynamicResource BorderColor}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                HorizontalContentAlignment="Center"
+                                                VerticalContentAlignment="Center"
+                                                Content="Remove" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1"
+              ColumnDefinitions="390,4,*">
+            <Border Grid.Column="0"
+                    Background="{DynamicResource CardColor}"
+                    BorderBrush="{DynamicResource BorderColor}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top"
+                            Background="{DynamicResource SurfaceColor}"
+                            BorderBrush="{DynamicResource BorderColor}"
+                            BorderThickness="0,0,0,1"
+                            Padding="14,10">
+                        <TextBlock Text="Results"
+                                   FontSize="13"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                    </Border>
+
+                    <ListBox ItemsSource="{Binding Results}"
+                             SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="8">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:SearchResultItem">
+                                <Border Padding="10"
+                                        Margin="0,0,0,6"
+                                        Background="{DynamicResource SurfaceColor}"
+                                        BorderBrush="{DynamicResource BorderColor}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                    <Grid RowDefinitions="Auto,Auto,Auto"
+                                          RowSpacing="5">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontWeight="Bold"
+                                                   FontSize="13"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Row="1"
+                                                   Text="{Binding FullPath}"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap" />
+                                        <Grid Grid.Row="2"
+                                              ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8">
+                                            <ItemsControl ItemsSource="{Binding MatchBadges}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource ActiveBg}"
+                                                                CornerRadius="4"
+                                                                Padding="5,2"
+                                                                Margin="0,0,4,4">
+                                                            <TextBlock Text="{Binding}"
+                                                                       Foreground="{DynamicResource AccentPrimary}"
+                                                                       FontSize="10" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <StackPanel Grid.Column="1"
+                                                        Spacing="2"
+                                                        HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding VolumeName}"
+                                                           Foreground="{DynamicResource TextSecondary}"
+                                                           FontSize="10"
+                                                           TextAlignment="Right" />
+                                                <TextBlock Text="{Binding SizeDisplay}"
+                                                           Foreground="{DynamicResource TextSecondary}"
+                                                           FontSize="10"
+                                                           TextAlignment="Right" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          Background="{DynamicResource BorderColor}"
+                          HorizontalAlignment="Stretch" />
+
+            <Grid Grid.Column="2"
+                  Background="{DynamicResource BackgroundColor}"
+                  RowDefinitions="1*,4,2*">
+                <Border Grid.RowSpan="3"
+                        IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}}"
+                        Padding="24">
+                    <TextBlock Text="Select a search result to view volume and file details."
+                               Foreground="{DynamicResource TextSecondary}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center" />
+                </Border>
+
+                <Border Grid.Row="0"
+                        IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}"
+                        Background="{DynamicResource CardColor}"
+                        BorderBrush="{DynamicResource BorderColor}"
+                        BorderThickness="0,0,0,1">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top"
+                                Background="{DynamicResource SurfaceColor}"
+                                BorderBrush="{DynamicResource BorderColor}"
+                                BorderThickness="0,0,0,1"
+                                Padding="14,10">
+                            <TextBlock Text="Volume Properties"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                        </Border>
+
+                        <ScrollViewer Padding="14"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding VolumeProperties}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:FilePropertyRow">
+                                        <Grid ColumnDefinitions="160,*"
+                                              ColumnSpacing="12"
+                                              Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding Label}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource TextSecondary}"
+                                                       FontWeight="Bold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Value}"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource TextPrimary}"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <GridSplitter Grid.Row="1"
+                              ResizeDirection="Rows"
+                              Background="{DynamicResource BorderColor}"
+                              HorizontalAlignment="Stretch"
+                              IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}" />
+
+                <Border Grid.Row="2"
+                        IsVisible="{Binding SelectedFile, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}"
+                        Background="{DynamicResource CardColor}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top"
+                                Background="{DynamicResource SurfaceColor}"
+                                BorderBrush="{DynamicResource BorderColor}"
+                                BorderThickness="0,0,0,1"
+                                Padding="14,10">
+                            <TextBlock Text="File Details"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimary}" />
+                        </Border>
+
+                        <ScrollViewer Padding="16"
+                                      VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="16">
+                                <Grid ColumnDefinitions="104,*"
+                                      ColumnSpacing="16">
+                                    <Panel Width="96"
+                                           Height="96">
+                                        <Image Source="{Binding SelectedFile.ThumbnailBytes, Converter={StaticResource ByteArrayToBitmapConverter}}"
+                                               IsVisible="{Binding SelectedFile.ThumbnailBytes, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}"
+                                               Stretch="UniformToFill"
+                                               Width="96"
+                                               Height="96" />
+                                        <Border Background="{DynamicResource SurfaceColor}"
+                                                BorderBrush="{DynamicResource BorderColor}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Width="96"
+                                                Height="96"
+                                                IsVisible="{Binding SelectedFile.ThumbnailBytes, Converter={StaticResource ObjectNullConverter}}">
+                                            <Path Data="{Binding SelectedFile.IconKind, Converter={StaticResource FileIconKindToGeometryConverter}}"
+                                                  Width="72"
+                                                  Height="72"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Stretch="Uniform"
+                                                  Fill="{DynamicResource AccentPrimary}" />
+                                        </Border>
+                                    </Panel>
+
+                                    <Grid Grid.Column="1"
+                                          ColumnDefinitions="120,*"
+                                          RowDefinitions="Auto,Auto,Auto,Auto"
+                                          RowSpacing="8"
+                                          ColumnSpacing="12">
+                                        <TextBlock Text="Name"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding SelectedFile.Name}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontWeight="Bold"
+                                                   TextWrapping="Wrap" />
+
+                                        <TextBlock Grid.Row="1"
+                                                   Text="Location"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Row="1"
+                                                   Grid.Column="1"
+                                                   Text="{Binding FileLocationDisplay}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   TextWrapping="Wrap" />
+
+                                        <TextBlock Grid.Row="2"
+                                                   Text="Type"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Row="2"
+                                                   Grid.Column="1"
+                                                   Text="{Binding SelectedFile.TypeDisplay}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   TextWrapping="Wrap" />
+
+                                        <TextBlock Grid.Row="3"
+                                                   Text="Size"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Row="3"
+                                                   Grid.Column="1"
+                                                   Text="{Binding SelectedFile.SizeDisplay}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextPrimary}" />
+                                    </Grid>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding SelectedFile.Properties}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:FilePropertyRow">
+                                            <Grid ColumnDefinitions="120,*"
+                                                  ColumnSpacing="12"
+                                                  Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding Label}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource TextSecondary}"
+                                                           FontWeight="Bold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Value}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="{Binding SelectedFile.Information}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding SelectedFile.Information, Converter={StaticResource ObjectNullConverter}, ConverterParameter=Invert}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

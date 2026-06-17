@@ -91,7 +91,10 @@
                             Background="Transparent"
                             BorderThickness="1"
                             BorderBrush="{DynamicResource BorderColor}"
-                            CornerRadius="8">
+                            CornerRadius="8"
+                            Command="{Binding OpenSearchCommand}"
+                            IsEnabled="{Binding IsDatabaseOpen}"
+                            ToolTip.Tip="Search">
                         <TextBlock Text="🔍"
                                    FontSize="16"
                                    VerticalAlignment="Center"

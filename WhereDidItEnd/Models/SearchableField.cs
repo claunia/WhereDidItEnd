@@ -1,0 +1,35 @@
+namespace WhereDidItEnd.Models;
+
+public enum SearchableField
+{
+    All,
+    VolumeName,
+    VolumeType,
+    VolumeSerialNumber,
+    VolumeLocation,
+    VolumeDescription,
+    VolumeLastMountPoint,
+    FileName,
+    FilePath,
+    FileComments,
+    FileSize,
+    FileDates,
+    FilePermissions,
+    FileAttributes,
+    FileType,
+    MimeType,
+    Hash,
+    VirusName,
+    Information,
+    Tags,
+    ExifAll,
+    ExifAuthor,
+    ExifCameraManufacturer,
+    ExifCameraModel,
+    ExifCreationDate,
+    ExifIsoRating,
+    ExifAperture,
+    ExifExposureTime,
+    ExifFocalLength,
+    ExifSoftware
+}

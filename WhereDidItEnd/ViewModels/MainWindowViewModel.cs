@@ -266,6 +266,21 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task OpenSearchAsync()
+    {
+        if(!DatabaseService.Instance.IsOpen) return;
+
+        var dialog = new SearchDialog
+        {
+            DataContext = new SearchDialogViewModel()
+        };
+
+        TopLevel? topLevel = GetTopLevel();
+
+        if(topLevel is Window owner) await dialog.ShowDialog(owner);
+    }
+
+    [RelayCommand]
     public async Task ShowVolumePropertiesAsync(VolumeTreeNode node)
     {
         if(!DatabaseService.Instance.IsOpen) return;

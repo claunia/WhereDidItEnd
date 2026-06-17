@@ -43,6 +43,7 @@ public class VolumePropertyBuilderTests
         Assert.Contains(rows, row => row.Label == "Name" && row.Value == "Backup");
         Assert.Contains(rows, row => row.Label == "Type" && row.Value == VolumeType.SSD.ToString());
         Assert.Contains(rows, row => row.Label == "Serial Number" && row.Value == "ABC123");
+        Assert.Contains(rows, row => row.Label == "Location" && row.Value == "Rack 3");
         Assert.Contains(rows, row => row.Label == "Last Mount Point" && row.Value == "/mnt/backup");
         Assert.Contains(rows, row => row.Label == "File Count" && row.Value == "2");
         Assert.Contains(rows, row => row.Label == "Total Size" && row.Value == FormatHelpers.FormatBytes(3072));

@@ -21,6 +21,7 @@
             <conv:ScanStateEqualityConverter x:Key="ScanStateEqualityConverter" />
             <conv:ByteArrayToBitmapConverter x:Key="ByteArrayToBitmapConverter" />
             <conv:FileIconKindToGeometryConverter x:Key="FileIconKindToGeometryConverter" />
+            <conv:EnumHumanizeConverter x:Key="EnumHumanizeConverter" />
 
             <ResourceDictionary.ThemeDictionaries>
                 <!-- Light Theme -->

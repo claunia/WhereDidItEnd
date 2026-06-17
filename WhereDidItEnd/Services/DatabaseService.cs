@@ -44,7 +44,7 @@ public sealed class DatabaseService
 
         DbContextOptions<WhereDidItEndContext> options = BuildOptions(path);
         var                                    context = new WhereDidItEndContext(options);
-        await context.Database.MigrateAsync();
+        await ApplyAllMigrationsAsync(context);
 
         _context = context;
         FilePath = path;
@@ -77,7 +77,7 @@ public sealed class DatabaseService
         Close();
         DbContextOptions<WhereDidItEndContext> options = BuildOptions(path);
         var                                    context = new WhereDidItEndContext(options);
-        await context.Database.MigrateAsync();
+        await ApplyAllMigrationsAsync(context);
         _context = context;
         FilePath = path;
         DatabaseStateChanged?.Invoke(this, EventArgs.Empty);
@@ -148,6 +148,16 @@ public sealed class DatabaseService
         if(pending.Count > 0) return OpenResult.PendingMigrations;
 
         return OpenResult.Success;
+    }
+
+    private static async Task ApplyAllMigrationsAsync(WhereDidItEndContext context)
+    {
+        await context.Database.MigrateAsync();
+
+        List<string> pending = (await context.Database.GetPendingMigrationsAsync()).ToList();
+
+        if(pending.Count > 0)
+            throw new InvalidOperationException($"Could not apply all database migrations. Pending: {string.Join(", ", pending)}");
     }
 
     private static DbContextOptions<WhereDidItEndContext> BuildOptions(string path) =>

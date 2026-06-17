@@ -13,6 +13,7 @@ public static class VolumePropertyBuilder
             new("Name", volume.Name),
             new("Type", volume.Type.ToString()),
             new("Serial Number", volume.SerialNumber ?? "—"),
+            new("Location", string.IsNullOrWhiteSpace(volume.Location) ? "—" : volume.Location),
             new("Last Mount Point", volume.LastMountPoint),
             new("Last Scanned", volume.LastScanned.ToLocalTime().ToString("yyyy-MM-dd HH:mm")),
             new("File Count", volume.FileNodes.Count.ToString()),

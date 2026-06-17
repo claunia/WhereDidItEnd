@@ -46,7 +46,13 @@
                            Foreground="{DynamicResource TextPrimary}"
                            Margin="0,8,0,0" />
                 <ComboBox ItemsSource="{Binding VolumeTypes}"
-                          SelectedItem="{Binding SelectedVolumeType}" />
+                          SelectedItem="{Binding SelectedVolumeType}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Converter={StaticResource EnumHumanizeConverter}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
 
                 <TextBlock Text="Description (optional):"
                            FontWeight="Bold"

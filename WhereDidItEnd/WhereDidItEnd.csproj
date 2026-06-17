@@ -24,6 +24,7 @@
     <PackageReference Include="Claunia.Encoding" />
     <PackageReference Include="Claunia.RsrcFork" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Humanizer" />
     <PackageReference Include="MessageBox.Avalonia" />
     <PackageReference Include="System.IO.Hashing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
