@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using WhereDidItEnd.Models;
@@ -31,6 +32,8 @@ public class App : Application
             desktop.MainWindow = mainWindow;
             mainWindow.Show();
 
+            _ = ProvisionFfmpegAsync(mainWindow);
+
             desktop.Exit += (_, _) =>
             {
                 DatabaseService.Instance.Close();
@@ -42,5 +45,27 @@ public class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task ProvisionFfmpegAsync(Window owner)
+    {
+        FfmpegBinaryService service = FfmpegBinaryService.Instance;
+        service.Configure();
+
+        if(service.HasRequiredBinaries) return;
+
+        var dialog = new FfmpegDownloadDialog();
+        Task dialogTask = dialog.ShowDialog(owner);
+
+        bool installed = await service.EnsureInstalledAsync(CancellationToken.None);
+
+        dialog.AllowClose = true;
+        dialog.Close();
+
+        await dialogTask;
+
+        if(!installed)
+            await DialogService.ShowErrorAsync("FFmpeg Download Failed",
+                                               "WhereDidItEnd could not download FFmpeg. The import process will not detect audio/video files until FFmpeg is downloaded successfully.");
     }
 }

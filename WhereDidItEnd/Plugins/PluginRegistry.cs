@@ -5,6 +5,12 @@ public static partial class PluginRegistry
     // MagicFilePlugin's UniqueId (Plugins/Magic/MagicFilePlugin.cs).
     private static readonly Guid MagicFilePluginId = new("750e8400-e29b-41d4-a716-446655440002");
 
+    // ImagePlugin's UniqueId (Plugins/Images/ImagePlugin.cs).
+    private static readonly Guid ImagePluginId = new("650e8400-e29b-41d4-a716-446655440001");
+
+    // FfmpegMediaPlugin's UniqueId (Plugins/Media/FfmpegMediaPlugin.cs).
+    private static readonly Guid FfmpegMediaPluginId = new("850e8400-e29b-41d4-a716-446655440003");
+
     // TextFilePlugin's UniqueId (Plugins/TextFilePlugin.cs).
     private static readonly Guid TextFilePluginId = new("550e8400-e29b-41d4-a716-446655440000");
 
@@ -29,20 +35,18 @@ public static partial class PluginRegistry
         {
             InitializePlugins();
 
-            // PluginService fills Type/MimeType on a "first non-empty result
-            // wins" basis. MagicFilePlugin's softmagic-equivalent match is the
-            // closest to file(1)'s own output (and already incorporates
-            // TextFilePlugin's description for "... text" rules via
-            // DetectTextDescription), so it runs first; ElfPlugin only matches
-            // ELF files, so it can run second without conflict; NePlugin must
-            // run before MzPlugin (NE files start with MZ header but have NE
-            // signature at e_lfanew offset). Other plugins fill in what Magic
-            // leaves empty, with TextFilePlugin's generic encoding-based
-            // description as the final fallback.
+            // PluginService fills Type/MimeType/Icon/Thumbnail on a "first
+            // non-empty result wins" basis. FFmpeg owns audio/video so it runs
+            // first; it rejects still images so ImagePlugin remains
+            // authoritative for images. Magic then provides file(1)-style
+            // descriptions and the executable plugins refine their specific
+            // formats, with TextFilePlugin as the final fallback.
             MoveToFront(MagicFilePluginId);
             MoveToFront(ElfPluginId);
             MoveToFront(NePluginId);
             MoveToFront(MzPluginId);
+            MoveToFront(ImagePluginId);
+            MoveToFront(FfmpegMediaPluginId);
             MoveToEnd(AifPluginId);
             MoveToEnd(TextFilePluginId);
 

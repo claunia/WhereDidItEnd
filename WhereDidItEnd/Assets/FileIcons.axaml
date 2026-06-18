@@ -15,8 +15,8 @@
     <!-- Video icon (play button) -->
     <StreamGeometry x:Key="VideoIconGeometry">M8,5v14l11,-7z</StreamGeometry>
 
-    <!-- Audio icon (speaker) -->
-    <StreamGeometry x:Key="AudioIconGeometry">M3,9v6h4l5,5V4L7,9H3zm13.5,3c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z</StreamGeometry>
+    <!-- Audio icon (music note) -->
+    <StreamGeometry x:Key="AudioIconGeometry">M12,3V14.55A4,4 0 1,1 10,11.09V6H20V9H12M8,13A2,2 0 1,0 8,17A2,2 0 0,0 8,13Z</StreamGeometry>
 
     <!-- Document icon (text lines) -->
     <StreamGeometry x:Key="DocumentIconGeometry">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20M8,15.5H16V17H8V15.5M8,12H16V13.5H8V12M8,8.5H13V10H8V8.5Z</StreamGeometry>

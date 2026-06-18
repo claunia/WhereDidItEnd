@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WhereDidItEnd.Views.FfmpegDownloadDialog"
+        Title="Downloading FFmpeg"
+        Width="460"
+        Height="180"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+    <Grid Margin="18"
+          RowDefinitions="Auto,Auto,*"
+          RowSpacing="14">
+        <TextBlock Text="Downloading FFmpeg"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextPrimary}" />
+        <TextBlock Grid.Row="1"
+                   Text="WhereDidItEnd needs FFmpeg to detect audio and video files during imports. Please wait while it is downloaded into the application data folder."
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondary}" />
+        <ProgressBar Grid.Row="2"
+                     IsIndeterminate="True"
+                     Height="22"
+                     VerticalAlignment="Center" />
+    </Grid>
+</Window>
