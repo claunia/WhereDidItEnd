@@ -13,6 +13,9 @@ public static partial class PluginRegistry
 
     // TextFilePlugin's UniqueId (Plugins/TextFilePlugin.cs).
     private static readonly Guid TextFilePluginId = new("550e8400-e29b-41d4-a716-446655440000");
+    
+    // WindowsWritePlugin's UniqueId (Plugins/WindowsWritePlugin.cs).
+    private static readonly Guid WindowsWritePluginId = new("48fceb2e-f57d-4edc-b820-f3562ab20e63");
 
     // ElfPlugin's UniqueId (Plugins/Executables/Elf/ElfPlugin.cs).
     private static readonly Guid ElfPluginId = new("550e8400-e29b-41d4-a716-446655440010");
@@ -47,6 +50,7 @@ public static partial class PluginRegistry
             MoveToFront(MzPluginId);
             MoveToFront(ImagePluginId);
             MoveToFront(FfmpegMediaPluginId);
+            MoveToEnd(WindowsWritePluginId);
             MoveToEnd(AifPluginId);
             MoveToEnd(TextFilePluginId);
 
