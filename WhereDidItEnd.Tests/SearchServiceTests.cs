@@ -53,6 +53,20 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task SimpleSearch_MatchesDocumentContents()
+    {
+        await using SearchFixture fixture = await SearchFixture.CreateAsync();
+        var service = new SearchService();
+
+        IReadOnlyList<SearchResultItem> results =
+            await service.SearchAsync(fixture.Context, "troubleshooting", [], SearchBooleanCombiner.And);
+
+        SearchResultItem result = Assert.Single(results);
+        Assert.Equal("System Backup/docs/manual.txt", result.FullPath);
+        Assert.Contains("Document Contents", result.MatchBadges);
+    }
+
+    [Fact]
     public async Task SimpleSearch_MatchesExifValues()
     {
         await using SearchFixture fixture = await SearchFixture.CreateAsync();
@@ -142,6 +156,56 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task AdvancedSearch_DocumentContentsContains_UsesStoredSearchText()
+    {
+        await using SearchFixture fixture = await SearchFixture.CreateAsync();
+        var service = new SearchService();
+        SearchCriterion[] criteria =
+        [
+            new() { Field = SearchableField.DocumentContents, Operator = SearchOperator.Contains, Value = "quickstart" }
+        ];
+
+        IReadOnlyList<SearchResultItem> results =
+            await service.SearchAsync(fixture.Context, "", criteria, SearchBooleanCombiner.And);
+
+        SearchResultItem result = Assert.Single(results);
+        Assert.Equal("System Backup/docs/manual.txt", result.FullPath);
+        Assert.Contains("Document Contents", result.MatchBadges);
+    }
+
+    [Fact]
+    public async Task AdvancedSearch_DocumentContentsExistsAndIsEmpty_RespectStoredState()
+    {
+        await using SearchFixture fixture = await SearchFixture.CreateAsync();
+        var service = new SearchService();
+
+        IReadOnlyList<SearchResultItem> existsResults =
+            await service.SearchAsync(fixture.Context,
+                                      "",
+                                      [new SearchCriterion
+                                      {
+                                          Field = SearchableField.DocumentContents, Operator = SearchOperator.Exists
+                                      }],
+                                      SearchBooleanCombiner.And);
+
+        Assert.Single(existsResults);
+        Assert.Equal("System Backup/docs/manual.txt", existsResults[0].FullPath);
+
+        IReadOnlyList<SearchResultItem> emptyResults =
+            await service.SearchAsync(fixture.Context,
+                                      "",
+                                      [new SearchCriterion
+                                      {
+                                          Field = SearchableField.DocumentContents, Operator = SearchOperator.IsEmpty
+                                      }],
+                                      SearchBooleanCombiner.And);
+
+        Assert.Equal(2, emptyResults.Count);
+        Assert.Contains(emptyResults, result => result.FullPath == "System Backup/bin/tool");
+        Assert.Contains(emptyResults, result => result.FullPath == "Photo Card/DCIM/photo.jpg");
+    }
+
+    [Fact]
     public async Task LoadDetailsAsync_LoadsVolumeAndFileDetailsWithoutNoTrackingCycles()
     {
         await using SearchFixture fixture = await SearchFixture.CreateAsync();
@@ -179,7 +243,7 @@ public sealed class SearchServiceTests
                 new DbContextOptionsBuilder<WhereDidItEndContext>().UseSqlite($"Data Source={path}").Options;
 
             var context = new WhereDidItEndContext(options);
-            await context.Database.EnsureCreatedAsync();
+            await context.Database.MigrateAsync();
             await SeedAsync(context);
 
             return new SearchFixture(path, context);
@@ -216,29 +280,40 @@ public sealed class SearchServiceTests
 
             var manualFile = new DbFile
             {
-                Hash     = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-                Size     = 800,
-                Type     = "Text document",
-                MimeType = "text/plain"
+                Hash            = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                Size            = 800,
+                Type            = "Text document",
+                MimeType        = "text/plain",
+                SearchTextState = SearchTextState.Stored,
+                SearchText      = new FileSearchText
+                {
+                    Text              = "Quickstart troubleshooting guide for the archive manual",
+                    CharacterCount    = 53,
+                    ExtractedAtUtc    = new DateTime(2026, 6, 17, 11, 0, 0, DateTimeKind.Utc),
+                    ExtractorPluginId = Guid.NewGuid().ToString(),
+                    WasTruncated      = false
+                }
             };
 
             var executableFile = new DbFile
             {
-                Hash        = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
-                Size        = 950,
-                Type        = "Executable",
-                MimeType    = "application/octet-stream",
-                Information = "PowerPC executable with release metadata"
+                Hash            = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+                Size            = 950,
+                Type            = "Executable",
+                MimeType        = "application/octet-stream",
+                Information     = "PowerPC executable with release metadata",
+                SearchTextState = SearchTextState.SkippedBySetting
             };
 
             var photoFile = new DbFile
             {
-                Hash        = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-                Size        = 2048,
-                Type        = "JPEG image",
-                MimeType    = "image/jpeg",
-                Information = "Landscape photo",
-                EXIF        = CreateExif()
+                Hash            = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+                Size            = 2048,
+                Type            = "JPEG image",
+                MimeType        = "image/jpeg",
+                Information     = "Landscape photo",
+                EXIF            = CreateExif(),
+                SearchTextState = SearchTextState.NotSupported
             };
 
             var favorite = new Tag { Name = "favorite" };

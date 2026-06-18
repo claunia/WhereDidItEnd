@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Reflection;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WhereDidItEnd.Database;
 using WhereDidItEnd.Database.Models;
@@ -24,41 +25,52 @@ public sealed class SearchService
 
         if(simpleText.Length == 0 && activeCriteria.Count == 0) return [];
 
+        HashSet<long> simpleContentMatches = simpleText.Length > 0
+                                                 ? await QueryFullTextMatchesAsync(context, simpleText, cancellationToken)
+                                                 : [];
+
+        Dictionary<SearchCriterion, HashSet<long>> criterionContentMatches =
+            await BuildCriterionContentMatchesAsync(context, activeCriteria, cancellationToken);
+
         List<SearchDocument> documents = await context.FileNodes.AsNoTracking()
                                                     .Select(fn => new SearchDocument
                                                      {
-                                                         FileNodeId       = fn.Id,
-                                                         VolumeId         = fn.VolumeId,
-                                                         VolumeName       = fn.Volume.Name,
-                                                         VolumeType       = fn.Volume.Type.ToString(),
-                                                         VolumeSerial     = fn.Volume.SerialNumber,
-                                                         VolumeLocation   = fn.Volume.Location,
-                                                         VolumeDescription = fn.Volume.Description,
-                                                         VolumeMountPoint = fn.Volume.LastMountPoint,
-                                                         VolumeScanned    = fn.Volume.LastScanned,
-                                                         Filename         = fn.Filename,
-                                                         Path             = fn.Path,
-                                                         Size             = fn.Size,
-                                                         LastAccessed     = fn.LastAccessed,
-                                                         LastModified     = fn.LastModified,
-                                                         Created          = fn.Created,
-                                                         BackedUp         = fn.BackedUp,
-                                                         LastChanged      = fn.LastChanged,
-                                                         DateAdded        = fn.DateAdded,
-                                                         Uid              = fn.Uid,
-                                                         Gid              = fn.Gid,
-                                                         Mode             = fn.Mode,
-                                                         Attributes       = fn.Attributes,
-                                                         UnixAttributes   = fn.UnixAttributes,
-                                                         Comments         = fn.Comments,
-                                                         FileType         = fn.File.Type,
-                                                         MimeType         = fn.File.MimeType,
-                                                         Hash             = fn.File.Hash,
-                                                         VirusName        = fn.File.VirusName,
-                                                         Information      = fn.File.Information,
-                                                         FirstSeenAt      = fn.File.FirstSeenAt,
-                                                         Exif             = fn.File.EXIF,
-                                                         Tags             = fn.FileNodeTags.Select(fnt => fnt.Tag.Name).ToList()
+                                                         FileNodeId            = fn.Id,
+                                                         FileId                = fn.FileId,
+                                                         VolumeId              = fn.VolumeId,
+                                                         VolumeName            = fn.Volume.Name,
+                                                         VolumeType            = fn.Volume.Type.ToString(),
+                                                         VolumeSerial          = fn.Volume.SerialNumber,
+                                                         VolumeLocation        = fn.Volume.Location,
+                                                         VolumeDescription     = fn.Volume.Description,
+                                                         VolumeMountPoint      = fn.Volume.LastMountPoint,
+                                                         VolumeScanned         = fn.Volume.LastScanned,
+                                                         Filename              = fn.Filename,
+                                                         Path                  = fn.Path,
+                                                         Size                  = fn.Size,
+                                                         LastAccessed          = fn.LastAccessed,
+                                                         LastModified          = fn.LastModified,
+                                                         Created               = fn.Created,
+                                                         BackedUp              = fn.BackedUp,
+                                                         LastChanged           = fn.LastChanged,
+                                                         DateAdded             = fn.DateAdded,
+                                                         Uid                   = fn.Uid,
+                                                         Gid                   = fn.Gid,
+                                                         Mode                  = fn.Mode,
+                                                         Attributes            = fn.Attributes,
+                                                         UnixAttributes        = fn.UnixAttributes,
+                                                         Comments              = fn.Comments,
+                                                         FileType              = fn.File.Type,
+                                                         MimeType              = fn.File.MimeType,
+                                                         Hash                  = fn.File.Hash,
+                                                         VirusName             = fn.File.VirusName,
+                                                         Information           = fn.File.Information,
+                                                         FirstSeenAt           = fn.File.FirstSeenAt,
+                                                         Exif                  = fn.File.EXIF,
+                                                         SearchTextState       = fn.File.SearchTextState,
+                                                         SearchTextCharacterCount =
+                                                             fn.File.SearchText != null ? fn.File.SearchText.CharacterCount : 0,
+                                                         Tags = fn.FileNodeTags.Select(fnt => fnt.Tag.Name).ToList()
                                                      })
                                                     .ToListAsync(cancellationToken);
 
@@ -71,13 +83,18 @@ public sealed class SearchService
             if(simpleText.Length > 0)
             {
                 List<string> simpleBadges = FindSimpleMatches(document, simpleText);
+
+                if(simpleContentMatches.Contains(document.FileId))
+                    simpleBadges.Add("Document Contents");
+
                 if(simpleBadges.Count == 0) continue;
                 badges.AddRange(simpleBadges);
             }
 
             if(activeCriteria.Count > 0)
             {
-                List<CriterionMatch> criterionMatches = activeCriteria.Select(c => MatchCriterion(document, c)).ToList();
+                List<CriterionMatch> criterionMatches =
+                    activeCriteria.Select(c => MatchCriterion(document, c, criterionContentMatches)).ToList();
 
                 bool matched = combiner == SearchBooleanCombiner.And
                                    ? criterionMatches.All(m => m.Matched)
@@ -107,7 +124,7 @@ public sealed class SearchService
     }
 
     public async Task<SearchSelectionDetails?> LoadDetailsAsync(WhereDidItEndContext context, long fileNodeId,
-                                                                 CancellationToken cancellationToken = default)
+                                                                CancellationToken cancellationToken = default)
     {
         FileNode? fileNode = await context.FileNodes.AsNoTracking()
                                           .Include(fn => fn.Volume)
@@ -132,6 +149,71 @@ public sealed class SearchService
         };
     }
 
+    private static async Task<Dictionary<SearchCriterion, HashSet<long>>> BuildCriterionContentMatchesAsync(
+        WhereDidItEndContext context, IEnumerable<SearchCriterion> criteria, CancellationToken cancellationToken)
+    {
+        var matches = new Dictionary<SearchCriterion, HashSet<long>>();
+
+        foreach(SearchCriterion criterion in criteria)
+        {
+            if(criterion.Field != SearchableField.DocumentContents ||
+               criterion.Operator != SearchOperator.Contains)
+                continue;
+
+            string needle = Normalize(criterion.Value);
+            matches[criterion] = needle.Length == 0
+                                     ? []
+                                     : await QueryFullTextMatchesAsync(context, needle, cancellationToken);
+        }
+
+        return matches;
+    }
+
+    private static async Task<HashSet<long>> QueryFullTextMatchesAsync(WhereDidItEndContext context, string searchText,
+                                                                       CancellationToken cancellationToken)
+    {
+        string ftsQuery = BuildFtsQuery(searchText);
+        if(ftsQuery.Length == 0) return [];
+
+        SqliteConnection connection = (SqliteConnection)context.Database.GetDbConnection();
+        bool mustClose = connection.State != System.Data.ConnectionState.Open;
+
+        if(mustClose) await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = """
+                                  SELECT rowid
+                                  FROM "FileSearchTextsFts"
+                                  WHERE "FileSearchTextsFts" MATCH $query
+                                  """;
+            command.Parameters.AddWithValue("$query", ftsQuery);
+
+            using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+            var matches = new HashSet<long>();
+
+            while(await reader.ReadAsync(cancellationToken))
+                matches.Add(reader.GetInt64(0));
+
+            return matches;
+        }
+        finally
+        {
+            if(mustClose) await connection.CloseAsync();
+        }
+    }
+
+    private static string BuildFtsQuery(string searchText)
+    {
+        string[] tokens = searchText.Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries |
+                                                                       StringSplitOptions.TrimEntries);
+
+        if(tokens.Length == 0) return string.Empty;
+
+        return string.Join(" AND ", tokens.Select(token => $"\"{token.Replace("\"", "\"\"")}\""));
+    }
+
     private static List<string> FindSimpleMatches(SearchDocument document, string searchText)
     {
         var badges = new List<string>();
@@ -144,8 +226,12 @@ public sealed class SearchService
         return badges;
     }
 
-    private static CriterionMatch MatchCriterion(SearchDocument document, SearchCriterion criterion)
+    private static CriterionMatch MatchCriterion(SearchDocument document, SearchCriterion criterion,
+                                                 IReadOnlyDictionary<SearchCriterion, HashSet<long>> criterionContentMatches)
     {
+        if(criterion.Field == SearchableField.DocumentContents)
+            return MatchDocumentContentsCriterion(document, criterion, criterionContentMatches);
+
         List<FieldValue> values = GetFieldValues(document, criterion.Field);
         var              badges = new List<string>();
 
@@ -158,6 +244,24 @@ public sealed class SearchService
         return new CriterionMatch(badges.Count > 0, badges);
     }
 
+    private static CriterionMatch MatchDocumentContentsCriterion(
+        SearchDocument document, SearchCriterion criterion,
+        IReadOnlyDictionary<SearchCriterion, HashSet<long>> criterionContentMatches)
+    {
+        bool matched = criterion.Operator switch
+        {
+            SearchOperator.Contains => criterionContentMatches.TryGetValue(criterion, out HashSet<long>? matches) &&
+                                       matches.Contains(document.FileId),
+            SearchOperator.Exists => document.SearchTextState == SearchTextState.Stored &&
+                                     document.SearchTextCharacterCount > 0,
+            SearchOperator.IsEmpty => document.SearchTextState != SearchTextState.Stored ||
+                                      document.SearchTextCharacterCount == 0,
+            _ => false
+        };
+
+        return new CriterionMatch(matched, matched ? ["Document Contents"] : []);
+    }
+
     private static bool Matches(FieldValue value, SearchCriterion criterion)
     {
         string needle = Normalize(criterion.Value);
@@ -165,12 +269,12 @@ public sealed class SearchService
 
         return criterion.Operator switch
         {
-            SearchOperator.Exists     => !string.IsNullOrWhiteSpace(value.Text),
-            SearchOperator.IsEmpty    => string.IsNullOrWhiteSpace(value.Text),
-            SearchOperator.Contains   => needle.Length > 0 && Contains(value.Text, needle),
-            SearchOperator.Equals     => needle.Length > 0 && string.Equals(value.Text, needle, StringComparison.OrdinalIgnoreCase),
-            SearchOperator.StartsWith => needle.Length > 0 && value.Text.StartsWith(needle, StringComparison.OrdinalIgnoreCase),
-            SearchOperator.EndsWith   => needle.Length > 0 && value.Text.EndsWith(needle, StringComparison.OrdinalIgnoreCase),
+            SearchOperator.Exists      => !string.IsNullOrWhiteSpace(value.Text),
+            SearchOperator.IsEmpty     => string.IsNullOrWhiteSpace(value.Text),
+            SearchOperator.Contains    => needle.Length > 0 && Contains(value.Text, needle),
+            SearchOperator.Equals      => needle.Length > 0 && string.Equals(value.Text, needle, StringComparison.OrdinalIgnoreCase),
+            SearchOperator.StartsWith  => needle.Length > 0 && value.Text.StartsWith(needle, StringComparison.OrdinalIgnoreCase),
+            SearchOperator.EndsWith    => needle.Length > 0 && value.Text.EndsWith(needle, StringComparison.OrdinalIgnoreCase),
             SearchOperator.GreaterThan => MatchesGreaterThan(value, needle),
             SearchOperator.LessThan    => MatchesLessThan(value, needle),
             SearchOperator.Between     => MatchesBetween(value, needle, second),
@@ -429,6 +533,7 @@ public sealed class SearchService
     private sealed class SearchDocument
     {
         public long FileNodeId { get; init; }
+        public long FileId { get; init; }
         public int VolumeId { get; init; }
         public string VolumeName { get; init; } = string.Empty;
         public string VolumeType { get; init; } = string.Empty;
@@ -459,6 +564,8 @@ public sealed class SearchService
         public string? Information { get; init; }
         public DateTime FirstSeenAt { get; init; }
         public EXIF? Exif { get; init; }
+        public SearchTextState SearchTextState { get; init; }
+        public int SearchTextCharacterCount { get; init; }
         public List<string> Tags { get; init; } = [];
     }
 

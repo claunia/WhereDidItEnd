@@ -14,6 +14,15 @@ public enum VolumeType
     Optical    = 7
 }
 
+public enum SearchTextState
+{
+    Unknown          = 0,
+    SkippedBySetting = 1,
+    Stored           = 2,
+    NotSupported     = 3,
+    Failed           = 4
+}
+
 public enum ColorSpace : ushort
 {
     [Display(Name = "sRGB")]

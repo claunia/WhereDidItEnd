@@ -47,6 +47,9 @@ public partial class ScanDialogViewModel : ViewModelBase
     [ObservableProperty]
     private ScanState state = ScanState.Setup;
 
+    [ObservableProperty]
+    private bool storeDocumentContents;
+
     public ScanDialogViewModel() {}
 
     public ScanDialogViewModel(string selectedPath)
@@ -57,9 +60,13 @@ public partial class ScanDialogViewModel : ViewModelBase
         _detectedVolumeName                 = name;
         _detectedSerialNumber               = serialNumber;
         SelectedVolumeType                  = ScanService.DetectVolumeType(selectedPath);
+        StoreDocumentContents               = SettingsService.Instance.Current.StoreDocumentContentsByDefault;
     }
 
     public ObservableCollection<VolumeType> VolumeTypes { get; } = new(Enum.GetValues<VolumeType>());
+
+    public string StoreDocumentContentsWarning =>
+        "Store document contents in this import for searching. This makes the import significantly slower and the database file much bigger.";
 
     public Action?     RequestClose { get; set; }
     public ScanResult? Result       { get; private set; }
@@ -99,6 +106,7 @@ public partial class ScanDialogViewModel : ViewModelBase
                                                                        SelectedVolumeType,
                                                                        Description,
                                                                        Location,
+                                                                       StoreDocumentContents,
                                                                        progress,
                                                                        _cts.Token));
 

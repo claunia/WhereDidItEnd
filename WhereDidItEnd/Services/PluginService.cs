@@ -55,4 +55,19 @@ public sealed class PluginService
             }
         }
     }
+
+    public async Task<SearchTextExtractionResult?> ExtractSearchTextAsync(string filePath,
+                                                                          CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ISearchTextPlugin> plugins = PluginRegistry.GetAllPlugins().OfType<ISearchTextPlugin>().ToList();
+
+        foreach(ISearchTextPlugin plugin in plugins)
+        {
+            SearchTextExtractionResult? result = await plugin.ExtractSearchTextAsync(filePath, cancellationToken);
+
+            if(result is not null && result.Identified) return result;
+        }
+
+        return null;
+    }
 }

@@ -13,6 +13,7 @@ public class WhereDidItEndContext : DbContext
     public DbSet<FileNode>     FileNodes     { get; set; }
     public DbSet<FolderIcon>   FolderIcons   { get; set; }
     public DbSet<File>         Files         { get; set; }
+    public DbSet<FileSearchText> FileSearchTexts { get; set; }
     public DbSet<Tag>          Tags          { get; set; }
     public DbSet<FileNodeTag>  FileNodeTags  { get; set; }
     public DbSet<DocumentInfo> DocumentInfos { get; set; }
@@ -34,6 +35,12 @@ public class WhereDidItEndContext : DbContext
                      });
 
         modelBuilder.Entity<File>().OwnsOne(f => f.EXIF, builder => { builder.ToJson(); });
+
+        modelBuilder.Entity<File>()
+                    .HasOne(f => f.SearchText)
+                    .WithOne(st => st.File)
+                    .HasForeignKey<FileSearchText>(st => st.FileId)
+                    .OnDelete(DeleteBehavior.Cascade);
 
         // Volume → FileNode: cascade delete (unmounting volume deletes all file entries)
         modelBuilder.Entity<FileNode>()
@@ -102,6 +109,7 @@ public class WhereDidItEndContext : DbContext
 
         modelBuilder.Entity<File>().HasIndex(f => f.Hash);
         modelBuilder.Entity<File>().HasIndex(f => f.Size);
+        modelBuilder.Entity<File>().HasIndex(f => f.SearchTextState);
 
         modelBuilder.Entity<FileNodeTag>().HasIndex(fnt => fnt.FileNodeId);
         modelBuilder.Entity<FileNodeTag>().HasIndex(fnt => fnt.TagId);

@@ -21,6 +21,7 @@ public enum SearchableField
     Hash,
     VirusName,
     Information,
+    DocumentContents,
     Tags,
     ExifAll,
     ExifAuthor,

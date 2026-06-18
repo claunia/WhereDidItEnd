@@ -19,6 +19,7 @@ public sealed class SettingsServiceTests
             AppSettings settings = await service.LoadAsync();
 
             Assert.Equal(ThemeMode.System, settings.ThemeMode);
+            Assert.False(settings.StoreDocumentContentsByDefault);
         }
         finally
         {
@@ -27,7 +28,7 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
-    public async Task SaveAsync_ThenLoadAsync_RoundTripsThemeMode()
+    public async Task SaveAsync_ThenLoadAsync_RoundTripsSettings()
     {
         string root = CreateTempFolder();
 
@@ -36,12 +37,17 @@ public sealed class SettingsServiceTests
             string path = Path.Combine(root, "settings.json");
             var service = new SettingsService(path);
 
-            await service.SaveAsync(new AppSettings { ThemeMode = ThemeMode.Dark });
+            await service.SaveAsync(new AppSettings
+            {
+                ThemeMode                      = ThemeMode.Dark,
+                StoreDocumentContentsByDefault = true
+            });
 
             var reloaded = new SettingsService(path);
             AppSettings settings = await reloaded.LoadAsync();
 
             Assert.Equal(ThemeMode.Dark, settings.ThemeMode);
+            Assert.True(settings.StoreDocumentContentsByDefault);
         }
         finally
         {

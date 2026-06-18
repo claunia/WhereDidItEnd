@@ -154,7 +154,7 @@
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
                                         <ComboBox Grid.Column="1"
-                                                  ItemsSource="{Binding $parent[Window].DataContext.Operators}"
+                                                  ItemsSource="{Binding AvailableOperators}"
                                                   SelectedItem="{Binding Operator, Mode=TwoWay}"
                                                   VerticalAlignment="Center">
                                             <ComboBox.ItemTemplate>

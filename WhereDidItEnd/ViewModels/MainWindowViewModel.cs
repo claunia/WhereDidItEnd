@@ -270,7 +270,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var viewModel = new SettingsDialogViewModel(new AppSettings
         {
-            ThemeMode = SettingsService.Instance.Current.ThemeMode
+            ThemeMode                      = SettingsService.Instance.Current.ThemeMode,
+            StoreDocumentContentsByDefault = SettingsService.Instance.Current.StoreDocumentContentsByDefault
         });
 
         var dialog = new SettingsDialog
@@ -288,7 +289,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         var settings = new AppSettings
         {
-            ThemeMode = viewModel.ThemeMode
+            ThemeMode                      = viewModel.ThemeMode,
+            StoreDocumentContentsByDefault = viewModel.StoreDocumentContentsByDefault
         };
 
         await SettingsService.Instance.SaveAsync(settings);

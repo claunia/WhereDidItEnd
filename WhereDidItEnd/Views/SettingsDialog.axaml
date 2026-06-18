@@ -6,7 +6,7 @@
         x:DataType="vm:SettingsDialogViewModel"
         Title="Settings"
         Width="420"
-        Height="190"
+        Height="300"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
 
@@ -37,6 +37,20 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+            </StackPanel>
+
+            <StackPanel Spacing="6"
+                        Margin="0,8,0,0">
+                <TextBlock Text="Document search"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontWeight="Bold" />
+                <CheckBox IsChecked="{Binding StoreDocumentContentsByDefault, Mode=TwoWay}"
+                          Content="Store document contents by default during imports" />
+                <TextBlock Text="{Binding StoreDocumentContentsWarning}"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondary}"
+                           FontSize="11" />
             </StackPanel>
         </StackPanel>
 

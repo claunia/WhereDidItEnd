@@ -68,6 +68,9 @@ namespace WhereDidItEnd.Database.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("SearchTextState")
+                        .HasColumnType("INTEGER");
+
                     b.Property<ulong>("Size")
                         .HasColumnType("INTEGER");
 
@@ -87,6 +90,8 @@ namespace WhereDidItEnd.Database.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Hash");
+
+                    b.HasIndex("SearchTextState");
 
                     b.HasIndex("Size");
 
@@ -190,6 +195,34 @@ namespace WhereDidItEnd.Database.Migrations
                     b.HasIndex("TagId");
 
                     b.ToTable("FileNodeTags");
+                });
+
+            modelBuilder.Entity("WhereDidItEnd.Database.Models.FileSearchText", b =>
+                {
+                    b.Property<long>("FileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CharacterCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ExtractedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExtractorPluginId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("WasTruncated")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("FileId");
+
+                    b.ToTable("FileSearchTexts");
                 });
 
             modelBuilder.Entity("WhereDidItEnd.Database.Models.FolderIcon", b =>
@@ -411,6 +444,17 @@ namespace WhereDidItEnd.Database.Migrations
                     b.Navigation("Tag");
                 });
 
+            modelBuilder.Entity("WhereDidItEnd.Database.Models.FileSearchText", b =>
+                {
+                    b.HasOne("WhereDidItEnd.Database.Models.File", "File")
+                        .WithOne("SearchText")
+                        .HasForeignKey("WhereDidItEnd.Database.Models.FileSearchText", "FileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("File");
+                });
+
             modelBuilder.Entity("WhereDidItEnd.Database.Models.FolderIcon", b =>
                 {
                     b.HasOne("WhereDidItEnd.Database.Models.Volume", "Volume")
@@ -425,6 +469,8 @@ namespace WhereDidItEnd.Database.Migrations
             modelBuilder.Entity("WhereDidItEnd.Database.Models.File", b =>
                 {
                     b.Navigation("FileNodes");
+
+                    b.Navigation("SearchText");
                 });
 
             modelBuilder.Entity("WhereDidItEnd.Database.Models.FileNode", b =>

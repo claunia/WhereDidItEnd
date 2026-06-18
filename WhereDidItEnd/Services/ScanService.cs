@@ -8,6 +8,7 @@ using WhereDidItEnd.Database;
 using WhereDidItEnd.Database.Models;
 using WhereDidItEnd.Helpers;
 using WhereDidItEnd.Models;
+using WhereDidItEnd.Plugins;
 using File = WhereDidItEnd.Database.Models.File;
 
 namespace WhereDidItEnd.Services;
@@ -322,7 +323,8 @@ public sealed class ScanService
 
     public async Task<ScanResult> RunScanAsync(string rootPath, int? existingVolumeId, string name,
                                                string? serialNumber, VolumeType volumeType, string? description,
-                                               string? location, IProgress<ScanProgress> progress,
+                                               string? location, bool storeDocumentContents,
+                                               IProgress<ScanProgress> progress,
                                                CancellationToken cancellationToken)
     {
         var acc = new ProgressAccumulator();
@@ -352,7 +354,15 @@ public sealed class ScanService
             await ReplaceFolderIconsAsync(context, volume, folderIcons, cancellationToken);
 
             // Phase 2: process files (hash + DB write)
-            await ProcessAsync(context, volume, files, degree, mode, progress, acc, cancellationToken);
+            await ProcessAsync(context,
+                               volume,
+                               files,
+                               degree,
+                               mode,
+                               storeDocumentContents,
+                               progress,
+                               acc,
+                               cancellationToken);
 
             return new ScanResult
             {
@@ -525,7 +535,8 @@ public sealed class ScanService
     }
 
     private async Task ProcessAsync(WhereDidItEndContext context, Volume volume, List<DiscoveredFile> files, int degree,
-                                    ScanMode mode, IProgress<ScanProgress> progress, ProgressAccumulator acc,
+                                    ScanMode mode, bool storeDocumentContents,
+                                    IProgress<ScanProgress> progress, ProgressAccumulator acc,
                                     CancellationToken ct)
     {
         var channel = Channel.CreateBounded<ProcessedFile>(new BoundedChannelOptions(256)
@@ -536,7 +547,7 @@ public sealed class ScanService
         });
 
         // Start the DB writer task
-        Task writerTask = DbWriterLoopAsync(channel.Reader, context, volume, progress, acc, ct);
+        Task writerTask = DbWriterLoopAsync(channel.Reader, context, volume, storeDocumentContents, progress, acc, ct);
 
         // Start hashing worker tasks
         OrderablePartitioner<DiscoveredFile> partitioner = Partitioner.Create(files);
@@ -628,8 +639,9 @@ public sealed class ScanService
     }
 
     private static async Task DbWriterLoopAsync(ChannelReader<ProcessedFile> reader, WhereDidItEndContext    context,
-                                                Volume                       volume, IProgress<ScanProgress> progress,
-                                                ProgressAccumulator          acc,    CancellationToken       ct)
+                                                Volume                       volume, bool storeDocumentContents,
+                                                IProgress<ScanProgress> progress, ProgressAccumulator acc,
+                                                CancellationToken       ct)
     {
         var           hashCache     = new Dictionary<byte[], File>(ByteArrayEqualityComparer.Instance);
         var           pendingCount  = 0;
@@ -656,7 +668,8 @@ public sealed class ScanService
                         MimeType     = "",
                         Information  = null,
                         VirusScanned = false,
-                        FirstSeenAt  = DateTime.UtcNow
+                        FirstSeenAt  = DateTime.UtcNow,
+                        SearchTextState = SearchTextState.Unknown
                     };
 
                     context.Files.Add(file);
@@ -685,6 +698,12 @@ public sealed class ScanService
                                                          ct);
                 }
 
+                await EnsureSearchTextStateAsync(context,
+                                                 pluginService,
+                                                 file,
+                                                 pf.FullPath,
+                                                 storeDocumentContents,
+                                                 ct);
                 hashCache[pf.Hash] = file;
             }
 
@@ -726,6 +745,62 @@ public sealed class ScanService
         if(pendingCount > 0) await context.SaveChangesAsync(ct);
 
         acc.MaybeReport(progress, () => BuildProgress(acc, ScanMode.MultiThreaded, true), true);
+    }
+
+    private static async Task EnsureSearchTextStateAsync(WhereDidItEndContext context, PluginService pluginService,
+                                                         File file, string fullPath, bool storeDocumentContents,
+                                                         CancellationToken ct)
+    {
+        if(!storeDocumentContents)
+        {
+            if(file.SearchText is null && file.SearchTextState == SearchTextState.Unknown)
+                file.SearchTextState = SearchTextState.SkippedBySetting;
+
+            return;
+        }
+
+        if(file.SearchTextState == SearchTextState.Stored && file.SearchText is not null) return;
+
+        if(file.SearchText is null)
+            file.SearchText = await context.FileSearchTexts.FirstOrDefaultAsync(st => st.FileId == file.Id, ct);
+
+        if(file.SearchText is not null && file.SearchTextState == SearchTextState.Stored) return;
+
+        SearchTextExtractionResult? extracted = await pluginService.ExtractSearchTextAsync(fullPath, ct);
+
+        if(extracted is null)
+        {
+            file.SearchTextState = SearchTextState.NotSupported;
+            return;
+        }
+
+        SearchTextExtractionResult extractedResult = extracted;
+
+        try
+        {
+            FileSearchText searchText = file.SearchText ?? new FileSearchText
+            {
+                File = file
+            };
+
+            searchText.Text              = extractedResult.Text;
+            searchText.CharacterCount    = extractedResult.Text.Length;
+            searchText.ExtractedAtUtc    = DateTime.UtcNow;
+            searchText.ExtractorPluginId = extractedResult.ExtractorPluginId.ToString();
+            searchText.WasTruncated      = extractedResult.WasTruncated;
+
+            if(file.SearchText is null)
+            {
+                file.SearchText = searchText;
+                context.FileSearchTexts.Add(searchText);
+            }
+
+            file.SearchTextState = SearchTextState.Stored;
+        }
+        catch
+        {
+            file.SearchTextState = SearchTextState.Failed;
+        }
     }
 
     private static async Task<Volume> GetOrCreateVolumeAsync(WhereDidItEndContext context, int? existingVolumeId,

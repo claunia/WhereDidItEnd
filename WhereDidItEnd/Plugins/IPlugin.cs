@@ -13,6 +13,14 @@ public record PluginAnalysisResult
     EXIF?   Exif = null
 );
 
+public record SearchTextExtractionResult
+(
+    bool   Identified,
+    string Text,
+    bool   WasTruncated,
+    Guid   ExtractorPluginId
+);
+
 public interface IPlugin
 {
     string Name { get; }
@@ -20,4 +28,9 @@ public interface IPlugin
     Guid UniqueId { get; }
 
     Task<PluginAnalysisResult?> AnalyzeAsync(string filePath, CancellationToken cancellationToken);
+}
+
+public interface ISearchTextPlugin
+{
+    Task<SearchTextExtractionResult?> ExtractSearchTextAsync(string filePath, CancellationToken cancellationToken);
 }

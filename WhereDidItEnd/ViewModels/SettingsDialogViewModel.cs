@@ -10,6 +10,9 @@ public partial class SettingsDialogViewModel : ViewModelBase
     [ObservableProperty]
     private ThemeModeOption? selectedThemeMode;
 
+    [ObservableProperty]
+    private bool storeDocumentContentsByDefault;
+
     public SettingsDialogViewModel() : this(new AppSettings()) {}
 
     public SettingsDialogViewModel(AppSettings settings)
@@ -22,11 +25,15 @@ public partial class SettingsDialogViewModel : ViewModelBase
         ];
 
         SelectedThemeMode = ThemeModes.FirstOrDefault(option => option.Value == settings.ThemeMode) ?? ThemeModes[0];
+        StoreDocumentContentsByDefault = settings.StoreDocumentContentsByDefault;
     }
 
     public ObservableCollection<ThemeModeOption> ThemeModes { get; }
 
     public ThemeMode ThemeMode => SelectedThemeMode?.Value ?? ThemeMode.System;
+
+    public string StoreDocumentContentsWarning =>
+        "Store document contents in the database for searching. This makes imports significantly slower and the database files much bigger.";
 
     public Action<bool>? RequestClose { get; set; }
 

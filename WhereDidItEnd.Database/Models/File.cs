@@ -54,6 +54,11 @@ public class File
     ///     When we first encountered this file content hash
     /// </summary>
     public DateTime FirstSeenAt  { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    ///     Search text extraction status for this file content
+    /// </summary>
+    public SearchTextState SearchTextState { get; set; } = SearchTextState.Unknown;
 
-    public ICollection<FileNode> FileNodes { get; set; } = [];
+    public FileSearchText?       SearchText { get; set; }
+    public ICollection<FileNode> FileNodes  { get; set; } = [];
 }

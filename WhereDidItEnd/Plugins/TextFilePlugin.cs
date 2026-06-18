@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace WhereDidItEnd.Plugins;
 
-public class TextFilePlugin : IPlugin
+public class TextFilePlugin : IPlugin, ISearchTextPlugin
 {
     private const int MAXLINELEN = 300; // From libmagic ascmagic.c
 
@@ -52,6 +52,16 @@ public class TextFilePlugin : IPlugin
         }
 
         return null;
+    }
+
+    public async Task<SearchTextExtractionResult?> ExtractSearchTextAsync(string filePath,
+                                                                          CancellationToken cancellationToken)
+    {
+        if(DetectTextDescription(filePath) is null) return null;
+
+        string text = await File.ReadAllTextAsync(filePath, cancellationToken);
+
+        return new SearchTextExtractionResult(true, text, false, UniqueId);
     }
 
     /// <summary>
