@@ -8,6 +8,7 @@ using File = System.IO.File;
 
 namespace WhereDidItEnd.Tests;
 
+[Collection("DatabaseSequential")]
 public sealed class ScanServiceTests
 {
     [Fact]

@@ -8,6 +8,7 @@ using File = System.IO.File;
 
 namespace WhereDidItEnd.Tests.Plugins;
 
+[Collection("DatabaseSequential")]
 public sealed class WindowsWriteScanIntegrationTests
 {
     private const string CorpusRoot = "/run/media/claunia/1159-9095/sembiance.com/fileFormatSamples/document";

@@ -7,6 +7,7 @@ using File = System.IO.File;
 
 namespace WhereDidItEnd.Tests;
 
+[Collection("DatabaseSequential")]
 public sealed class DatabaseServiceTests
 {
     [Fact]
@@ -55,7 +56,7 @@ public sealed class DatabaseServiceTests
         try
         {
             await DatabaseService.Instance.CreateNewAsync(path);
-            await using var context = DatabaseService.Instance.Context;
+            WhereDidItEndContext context = DatabaseService.Instance.Context;
 
             var file = new Database.Models.File
             {

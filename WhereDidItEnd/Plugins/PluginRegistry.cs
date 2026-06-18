@@ -17,6 +17,9 @@ public static partial class PluginRegistry
     // WindowsWritePlugin's UniqueId (Plugins/WindowsWritePlugin.cs).
     private static readonly Guid WindowsWritePluginId = new("48fceb2e-f57d-4edc-b820-f3562ab20e63");
 
+    // OfficeOpenXmlPlugin's UniqueId (Plugins/OfficeOpenXml/OfficeOpenXmlPlugin.cs).
+    private static readonly Guid OfficeOpenXmlPluginId = new("9f7dbf1c-6594-4b9d-b0b3-ef9d8744e7ec");
+
     // ElfPlugin's UniqueId (Plugins/Executables/Elf/ElfPlugin.cs).
     private static readonly Guid ElfPluginId = new("550e8400-e29b-41d4-a716-446655440010");
 
@@ -41,14 +44,17 @@ public static partial class PluginRegistry
             // PluginService fills Type/MimeType/Icon/Thumbnail on a "first
             // non-empty result wins" basis. FFmpeg owns audio/video so it runs
             // first; it rejects still images so ImagePlugin remains
-            // authoritative for images. Magic then provides file(1)-style
-            // descriptions and the executable plugins refine their specific
-            // formats, with TextFilePlugin as the final fallback.
+            // authoritative for images. OOXML needs to run before ImagePlugin
+            // and Magic so .docx/.xlsx/.pptx are claimed as Office packages
+            // instead of PDFs or generic ZIP files. Magic then provides
+            // file(1)-style descriptions and the executable plugins refine
+            // their specific formats, with TextFilePlugin as the final fallback.
             MoveToFront(MagicFilePluginId);
             MoveToFront(ElfPluginId);
             MoveToFront(NePluginId);
             MoveToFront(MzPluginId);
             MoveToFront(ImagePluginId);
+            MoveToFront(OfficeOpenXmlPluginId);
             MoveToFront(FfmpegMediaPluginId);
             MoveToEnd(WindowsWritePluginId);
             MoveToEnd(AifPluginId);
