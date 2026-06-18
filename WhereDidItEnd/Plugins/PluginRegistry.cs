@@ -20,6 +20,9 @@ public static partial class PluginRegistry
     // OfficeOpenXmlPlugin's UniqueId (Plugins/OfficeOpenXml/OfficeOpenXmlPlugin.cs).
     private static readonly Guid OfficeOpenXmlPluginId = new("9f7dbf1c-6594-4b9d-b0b3-ef9d8744e7ec");
 
+    // OpenDocumentPlugin's UniqueId (Plugins/OpenDocument/OpenDocumentPlugin.cs).
+    private static readonly Guid OpenDocumentPluginId = new("35d90971-4cd5-438c-8f44-c1a6f2cce6a2");
+
     // ElfPlugin's UniqueId (Plugins/Executables/Elf/ElfPlugin.cs).
     private static readonly Guid ElfPluginId = new("550e8400-e29b-41d4-a716-446655440010");
 
@@ -55,6 +58,7 @@ public static partial class PluginRegistry
             MoveToFront(MzPluginId);
             MoveToFront(ImagePluginId);
             MoveToFront(OfficeOpenXmlPluginId);
+            MoveToFront(OpenDocumentPluginId);
             MoveToFront(FfmpegMediaPluginId);
             MoveToEnd(WindowsWritePluginId);
             MoveToEnd(AifPluginId);

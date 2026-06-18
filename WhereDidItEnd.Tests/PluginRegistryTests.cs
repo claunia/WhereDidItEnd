@@ -11,6 +11,7 @@ public sealed class PluginRegistryTests
     private static readonly Guid AifPluginId         = new("550e8400-e29b-41d4-a716-446655440012");
     private static readonly Guid MagicFilePluginId   = new("750e8400-e29b-41d4-a716-446655440002");
     private static readonly Guid OfficeOpenXmlPluginId = new("9f7dbf1c-6594-4b9d-b0b3-ef9d8744e7ec");
+    private static readonly Guid OpenDocumentPluginId = new("35d90971-4cd5-438c-8f44-c1a6f2cce6a2");
 
     [Fact]
     public void GetAllPlugins_OrdersFfmpegBeforeImagePlugin()
@@ -38,6 +39,16 @@ public sealed class PluginRegistryTests
         Assert.True(IndexOf(plugins, OfficeOpenXmlPluginId) < IndexOf(plugins, ImagePluginId));
         Assert.True(IndexOf(plugins, OfficeOpenXmlPluginId) < IndexOf(plugins, MagicFilePluginId));
         Assert.True(IndexOf(plugins, OfficeOpenXmlPluginId) < IndexOf(plugins, TextFilePluginId));
+    }
+
+    [Fact]
+    public void GetAllPlugins_OrdersOpenDocumentBeforeMagicAndTextFallbacks()
+    {
+        IReadOnlyList<IPlugin> plugins = PluginRegistry.GetAllPlugins();
+
+        Assert.True(IndexOf(plugins, OpenDocumentPluginId) < IndexOf(plugins, ImagePluginId));
+        Assert.True(IndexOf(plugins, OpenDocumentPluginId) < IndexOf(plugins, MagicFilePluginId));
+        Assert.True(IndexOf(plugins, OpenDocumentPluginId) < IndexOf(plugins, TextFilePluginId));
     }
 
     private static int IndexOf(IReadOnlyList<IPlugin> plugins, Guid uniqueId)

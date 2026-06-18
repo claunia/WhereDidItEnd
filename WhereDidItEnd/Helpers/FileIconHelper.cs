@@ -20,11 +20,14 @@ public static class FileIconHelper
                            FileIconKind.Document,
                        var m when m.StartsWith("application/vnd.ms-word") => FileIconKind.Document,
                        var m when m.StartsWith("application/msword")      => FileIconKind.Document,
+                       "application/vnd.oasis.opendocument.text"          => FileIconKind.Document,
                        var m when m.StartsWith("application/vnd.openxmlformats-officedocument.spreadsheetml") =>
                            FileIconKind.Spreadsheet,
                        var m when m.StartsWith("application/vnd.ms-excel") => FileIconKind.Spreadsheet,
+                       "application/vnd.oasis.opendocument.spreadsheet"    => FileIconKind.Spreadsheet,
                        var m when m.StartsWith("application/vnd.openxmlformats-officedocument.presentationml") =>
                            FileIconKind.Document,
+                       "application/vnd.oasis.opendocument.presentation" => FileIconKind.Document,
                        var m when m.StartsWith("application/zip")   ||
                                   m.StartsWith("application/x-rar") ||
                                   m.StartsWith("application/x-7z-compressed") => FileIconKind.Archive,
